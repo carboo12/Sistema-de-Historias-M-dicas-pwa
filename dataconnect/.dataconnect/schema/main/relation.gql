@@ -39,6 +39,15 @@ extend type Appointment {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Appointment.createdById", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Appointment` table where the `doctorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  doctorId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Appointment.doctorId", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Appointment` table where the `durationMinutes` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   durationMinutes_count(
@@ -765,6 +774,40 @@ extend type Clinic {
     having: User_Having
   ): [User!]! @fdc_generated(from: "User.clinic", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
+  ✨ List `UserProfile` objects in a one-to-many relationship (where `UserProfile`.`clinic` is this object).
+  """
+  userProfiles_on_clinic(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: UserProfile_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [UserProfile_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: UserProfile_Having
+  ): [UserProfile!]! @fdc_generated(from: "UserProfile.clinic", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
   Implicit metadata field that cannot be written. It provides extra information about query results.
   """
   _metadata: _Metadata @fdc_generated(from: "Clinic", purpose: METADATA_FIELD)
@@ -1172,6 +1215,15 @@ extend type Consultation {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Consultation.diagnosisNotes", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Consultation` table where the `doctorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  doctorId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Consultation.doctorId", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Consultation` table where the `evolutionText` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   evolutionText_count(
@@ -1280,6 +1332,15 @@ extend type Consultation {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Consultation.prescriptionText", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Consultation` table where the `prescriptionsList` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  prescriptionsList_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Consultation.prescriptionsList", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Consultation` table where the `professionalId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   professionalId_count(
@@ -1297,6 +1358,33 @@ extend type Consultation {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Consultation.reason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Consultation` table where the `referralNote` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  referralNote_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Consultation.referralNote", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Consultation` table where the `referralSpecialty` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  referralSpecialty_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Consultation.referralSpecialty", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Consultation` table where the `referralsList` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  referralsList_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Consultation.referralsList", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `Consultation` table where the `signedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -1342,6 +1430,15 @@ extend type Consultation {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Consultation.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Consultation` table where the `studiesList` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  studiesList_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Consultation.studiesList", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `Consultation` table where the `studiesText` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -1408,9 +1505,21 @@ extend type Consultation {
   """
   nextVisitAt_min: Timestamp @fdc_generated(from: "Consultation.nextVisitAt", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `prescriptionsList` field in the `Consultation` table.
+  """
+  prescriptionsList_min: Any @fdc_generated(from: "Consultation.prescriptionsList", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `referralsList` field in the `Consultation` table.
+  """
+  referralsList_min: Any @fdc_generated(from: "Consultation.referralsList", purpose: QUERY_MIN)
+  """
   ✨ Minimum of the `signedAt` field in the `Consultation` table.
   """
   signedAt_min: Timestamp @fdc_generated(from: "Consultation.signedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `studiesList` field in the `Consultation` table.
+  """
+  studiesList_min: Any @fdc_generated(from: "Consultation.studiesList", purpose: QUERY_MIN)
   """
   ✨ Minimum of the `updatedAt` field in the `Consultation` table.
   """
@@ -1440,9 +1549,21 @@ extend type Consultation {
   """
   nextVisitAt_max: Timestamp @fdc_generated(from: "Consultation.nextVisitAt", purpose: QUERY_MAX)
   """
+  ✨ Maximum of the `prescriptionsList` field in the `Consultation` table.
+  """
+  prescriptionsList_max: Any @fdc_generated(from: "Consultation.prescriptionsList", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `referralsList` field in the `Consultation` table.
+  """
+  referralsList_max: Any @fdc_generated(from: "Consultation.referralsList", purpose: QUERY_MAX)
+  """
   ✨ Maximum of the `signedAt` field in the `Consultation` table.
   """
   signedAt_max: Timestamp @fdc_generated(from: "Consultation.signedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `studiesList` field in the `Consultation` table.
+  """
+  studiesList_max: Any @fdc_generated(from: "Consultation.studiesList", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `updatedAt` field in the `Consultation` table.
   """
@@ -2283,6 +2404,15 @@ extend type Patient {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Patient.deletedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Patient` table where the `doctorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  doctorId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Patient.doctorId", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `Patient` table where the `documentNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -4285,6 +4415,10 @@ extend type User {
   """
   professional_on_user: Professional @fdc_generated(from: "Professional.user", purpose: QUERY_SINGLE_ONE_TO_ONE)
   """
+  ✨ List `UserProfile` objects in a one-to-one relationship (where `UserProfile`.`user` is this object).
+  """
+  userProfile_on_user: UserProfile @fdc_generated(from: "UserProfile.user", purpose: QUERY_SINGLE_ONE_TO_ONE)
+  """
   Implicit metadata field that cannot be written. It provides extra information about query results.
   """
   _metadata: _Metadata @fdc_generated(from: "User", purpose: METADATA_FIELD)
@@ -4445,4 +4579,115 @@ extend type User {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "User.id", purpose: ENTITY_ID)
+}
+extend type UserProfile {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "UserProfile", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `UserProfile` table.
+  """
+  _count: Int! @fdc_generated(from: "UserProfile.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `clinicId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  clinicId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.clinicId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `firebaseUid` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  firebaseUid_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.firebaseUid", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `fullName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  fullName_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.fullName", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `specialties` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  specialties_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.specialties", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `templateType` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  templateType_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.templateType", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserProfile` table where the `userId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  userId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserProfile.userId", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `createdAt` field in the `UserProfile` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "UserProfile.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `UserProfile` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "UserProfile.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `UserProfile` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "UserProfile.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `UserProfile` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "UserProfile.updatedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "UserProfile.id", purpose: ENTITY_ID)
 }

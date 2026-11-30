@@ -136,6 +136,26 @@ export interface CreateConsultationVariables {
   source: string;
 }
 
+export interface CreateDoctorData {
+  user_update?: User_Key | null;
+  user_insert: User_Key;
+  professional_insert: Professional_Key;
+  userProfile_insert: UserProfile_Key;
+}
+
+export interface CreateDoctorVariables {
+  clinicId: UUIDString;
+  userId: UUIDString;
+  professionalId: UUIDString;
+  profileId: UUIDString;
+  username: string;
+  email: string;
+  fullName: string;
+  firebaseUid: string;
+  specialties: string;
+  templateType?: string;
+}
+
 export interface CreatePatientData {
   user_update?: User_Key | null;
   patient_insert: Patient_Key;
@@ -268,6 +288,11 @@ export interface GetConsultationData {
     evolutionText?: string | null;
     studiesText?: string | null;
     prescriptionText?: string | null;
+    referralSpecialty?: string | null;
+    referralNote?: string | null;
+    studiesList?: unknown | null;
+    prescriptionsList?: unknown | null;
+    referralsList?: unknown | null;
     diagnosisNotes?: string | null;
     treatmentPlan?: string | null;
     evolution?: string | null;
@@ -410,6 +435,12 @@ export interface GetSessionData {
       fullName: string;
       licenseNumber?: string | null;
     } & Professional_Key;
+    userProfile_on_user?: {
+      id: UUIDString;
+      fullName: string;
+      specialties: string;
+      templateType: string;
+    } & UserProfile_Key;
   } & User_Key)[];
 }
 
@@ -510,6 +541,25 @@ export interface ListConsultationsData {
       fullName: string;
     };
   } & Consultation_Key)[];
+}
+
+export interface ListDoctorsData {
+  userProfiles: ({
+    id: UUIDString;
+    userId?: UUIDString | null;
+    firebaseUid?: string | null;
+    fullName: string;
+    specialties: string;
+    templateType: string;
+    createdAt: TimestampString;
+    user?: {
+      id: UUIDString;
+      email?: string | null;
+      username: string;
+      role: string;
+      isActive: boolean;
+    } & User_Key;
+  } & UserProfile_Key)[];
 }
 
 export interface ListPatientStudiesData {
@@ -695,6 +745,11 @@ export interface SaveConsultationWithClinicContextVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
@@ -734,6 +789,11 @@ export interface SignConsultationWithClinicContextVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
@@ -785,6 +845,11 @@ export interface UpdateConsultationVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
@@ -810,12 +875,28 @@ export interface UpdateConsultationWithClinicContextVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
   plan?: string | null;
   notes?: string | null;
   vitals: unknown;
+}
+
+export interface UpdateDoctorProfileData {
+  userProfile_update?: UserProfile_Key | null;
+}
+
+export interface UpdateDoctorProfileVariables {
+  id: UUIDString;
+  fullName: string;
+  specialties: string;
+  templateType: string;
 }
 
 export interface UpdatePatientData {
@@ -890,6 +971,11 @@ export interface UpdatePatientWithClinicContextVariables {
   notes?: string | null;
   isSuspended: boolean;
   suspensionReason?: string | null;
+}
+
+export interface UserProfile_Key {
+  id: UUIDString;
+  __typename?: 'UserProfile_Key';
 }
 
 export interface User_Key {
@@ -1101,6 +1187,30 @@ export const createPatientStudyRef: CreatePatientStudyRef;
 export function createPatientStudy(vars: CreatePatientStudyVariables): MutationPromise<CreatePatientStudyData, CreatePatientStudyVariables>;
 export function createPatientStudy(dc: DataConnect, vars: CreatePatientStudyVariables): MutationPromise<CreatePatientStudyData, CreatePatientStudyVariables>;
 
+interface CreateDoctorRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: CreateDoctorVariables): MutationRef<CreateDoctorData, CreateDoctorVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: CreateDoctorVariables): MutationRef<CreateDoctorData, CreateDoctorVariables>;
+  operationName: string;
+}
+export const createDoctorRef: CreateDoctorRef;
+
+export function createDoctor(vars: CreateDoctorVariables): MutationPromise<CreateDoctorData, CreateDoctorVariables>;
+export function createDoctor(dc: DataConnect, vars: CreateDoctorVariables): MutationPromise<CreateDoctorData, CreateDoctorVariables>;
+
+interface UpdateDoctorProfileRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateDoctorProfileVariables): MutationRef<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpdateDoctorProfileVariables): MutationRef<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+  operationName: string;
+}
+export const updateDoctorProfileRef: UpdateDoctorProfileRef;
+
+export function updateDoctorProfile(vars: UpdateDoctorProfileVariables): MutationPromise<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+export function updateDoctorProfile(dc: DataConnect, vars: UpdateDoctorProfileVariables): MutationPromise<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+
 interface GetSessionRef {
   /* Allow users to create refs without passing in DataConnect */
   (): QueryRef<GetSessionData, undefined>;
@@ -1256,4 +1366,16 @@ export const clinicReportsRef: ClinicReportsRef;
 
 export function clinicReports(vars: ClinicReportsVariables, options?: ExecuteQueryOptions): QueryPromise<ClinicReportsData, ClinicReportsVariables>;
 export function clinicReports(dc: DataConnect, vars: ClinicReportsVariables, options?: ExecuteQueryOptions): QueryPromise<ClinicReportsData, ClinicReportsVariables>;
+
+interface ListDoctorsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<ListDoctorsData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): QueryRef<ListDoctorsData, undefined>;
+  operationName: string;
+}
+export const listDoctorsRef: ListDoctorsRef;
+
+export function listDoctors(options?: ExecuteQueryOptions): QueryPromise<ListDoctorsData, undefined>;
+export function listDoctors(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListDoctorsData, undefined>;
 

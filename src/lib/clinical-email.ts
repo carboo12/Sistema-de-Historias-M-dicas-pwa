@@ -44,14 +44,17 @@ export function buildPrescriptionEmailBody(input: {
   consultation: Consultation;
   items?: PrescriptionItem[];
   legacyText?: string;
+  prescriptionTitle?: string;
   timezone?: string;
 }) {
   const { consultation } = input;
   const timezone = input.timezone ?? 'America/Managua';
+  const rxTitle = input.prescriptionTitle ?? 'Receta de medicamentos';
   const lines = [
     'ORTHO SPINE CENTER',
     `Logo: ${emailLogoUrl()}`,
     input.clinicName || 'Clínica',
+    rxTitle,
     `Paciente: ${consultation.patientName} · Expediente: ${consultation.recordNumber}`,
     `Fecha: ${formatDate(consultation.consultedAt, timezone, { day: '2-digit', month: 'long', year: 'numeric' })}`,
     `Médico: ${consultation.professionalName}`,

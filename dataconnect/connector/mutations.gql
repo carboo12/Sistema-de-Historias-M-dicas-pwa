@@ -89,6 +89,7 @@ mutation CreatePatient(
       isSuspended: $isSuspended
       suspensionReason: $suspensionReason
       createdById: $createdById
+      doctorId_expr: "auth.uid"
     }
   )
 }
@@ -127,9 +128,17 @@ mutation UpdatePatient(
   patient_update(
     first: {
       where: {
-        id: { eq: $id }
-        clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
-        deletedAt: { isNull: true }
+        _and: [
+          { id: { eq: $id } }
+          { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
       }
     }
     data: {
@@ -210,9 +219,17 @@ mutation UpdatePatientWithClinicContext(
   patient_update(
     first: {
       where: {
-        id: { eq: $id }
-        clinicId: { eq: $clinicId }
-        deletedAt: { isNull: true }
+        _and: [
+          { id: { eq: $id } }
+          { clinicId: { eq: $clinicId } }
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
       }
     }
     data: {
@@ -262,9 +279,17 @@ mutation DeletePatientWithClinicContext($id: UUID!, $clinicId: UUID!) @auth(leve
   patient_update(
     first: {
       where: {
-        id: { eq: $id }
-        clinicId: { eq: $clinicId }
-        deletedAt: { isNull: true }
+        _and: [
+          { id: { eq: $id } }
+          { clinicId: { eq: $clinicId } }
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
       }
     }
     data: { deletedAt_expr: "request.time" }
@@ -277,9 +302,17 @@ mutation DeletePatient($id: UUID!) @auth(level: USER) @transaction @retired {
   patient_update(
     first: {
       where: {
-        id: { eq: $id }
-        clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
-        deletedAt: { isNull: true }
+        _and: [
+          { id: { eq: $id } }
+          { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
       }
     }
     data: { deletedAt_expr: "request.time" }
@@ -327,6 +360,7 @@ mutation CreateAppointment(
       status: $status
       source: $source
       createdById: $createdById
+      doctorId_expr: "auth.uid"
     }
   )
 }
@@ -410,6 +444,7 @@ mutation CreateConsultation(
       status: $status
       source: $source
       createdById: $createdById
+      doctorId_expr: "auth.uid"
     }
   )
 }
@@ -425,6 +460,11 @@ mutation UpdateConsultation(
   $evolutionText: String
   $studiesText: String
   $prescriptionText: String
+  $referralSpecialty: String
+  $referralNote: String
+  $studiesList: Any
+  $prescriptionsList: Any
+  $referralsList: Any
   $diagnosisNotes: String
   $treatmentPlan: String
   $evolution: String
@@ -450,6 +490,11 @@ mutation UpdateConsultation(
       evolutionText: $evolutionText
       studiesText: $studiesText
       prescriptionText: $prescriptionText
+      referralSpecialty: $referralSpecialty
+      referralNote: $referralNote
+      studiesList: $studiesList
+      prescriptionsList: $prescriptionsList
+      referralsList: $referralsList
       diagnosisNotes: $diagnosisNotes
       treatmentPlan: $treatmentPlan
       evolution: $evolution
@@ -472,6 +517,11 @@ mutation UpdateConsultationWithClinicContext(
   $evolutionText: String
   $studiesText: String
   $prescriptionText: String
+  $referralSpecialty: String
+  $referralNote: String
+  $studiesList: Any
+  $prescriptionsList: Any
+  $referralsList: Any
   $diagnosisNotes: String
   $treatmentPlan: String
   $evolution: String
@@ -507,6 +557,11 @@ mutation UpdateConsultationWithClinicContext(
       evolutionText: $evolutionText
       studiesText: $studiesText
       prescriptionText: $prescriptionText
+      referralSpecialty: $referralSpecialty
+      referralNote: $referralNote
+      studiesList: $studiesList
+      prescriptionsList: $prescriptionsList
+      referralsList: $referralsList
       diagnosisNotes: $diagnosisNotes
       treatmentPlan: $treatmentPlan
       evolution: $evolution
@@ -530,6 +585,11 @@ mutation SaveConsultationWithClinicContext(
   $evolutionText: String
   $studiesText: String
   $prescriptionText: String
+  $referralSpecialty: String
+  $referralNote: String
+  $studiesList: Any
+  $prescriptionsList: Any
+  $referralsList: Any
   $diagnosisNotes: String
   $treatmentPlan: String
   $evolution: String
@@ -550,9 +610,17 @@ mutation SaveConsultationWithClinicContext(
   consultation_update(
     first: {
       where: {
-        id: { eq: $id }
-        clinicId: { eq: $clinicId }
-        deletedAt: { isNull: true }
+        _and: [
+          { id: { eq: $id } }
+          { clinicId: { eq: $clinicId } }
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
       }
     }
     data: {
@@ -566,6 +634,11 @@ mutation SaveConsultationWithClinicContext(
       evolutionText: $evolutionText
       studiesText: $studiesText
       prescriptionText: $prescriptionText
+      referralSpecialty: $referralSpecialty
+      referralNote: $referralNote
+      studiesList: $studiesList
+      prescriptionsList: $prescriptionsList
+      referralsList: $referralsList
       diagnosisNotes: $diagnosisNotes
       treatmentPlan: $treatmentPlan
       evolution: $evolution
@@ -591,6 +664,11 @@ mutation SignConsultationWithClinicContext(
   $evolutionText: String
   $studiesText: String
   $prescriptionText: String
+  $referralSpecialty: String
+  $referralNote: String
+  $studiesList: Any
+  $prescriptionsList: Any
+  $referralsList: Any
   $diagnosisNotes: String
   $treatmentPlan: String
   $evolution: String
@@ -612,10 +690,18 @@ mutation SignConsultationWithClinicContext(
   consultation_update(
     first: {
       where: {
-        id: { eq: $id }
-        clinicId: { eq: $clinicId }
-        status: { eq: "borrador" }
-        deletedAt: { isNull: true }
+        _and: [
+          { id: { eq: $id } }
+          { clinicId: { eq: $clinicId } }
+          { status: { eq: "borrador" } }
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
       }
     }
     data: {
@@ -631,6 +717,11 @@ mutation SignConsultationWithClinicContext(
       evolutionText: $evolutionText
       studiesText: $studiesText
       prescriptionText: $prescriptionText
+      referralSpecialty: $referralSpecialty
+      referralNote: $referralNote
+      studiesList: $studiesList
+      prescriptionsList: $prescriptionsList
+      referralsList: $referralsList
       diagnosisNotes: $diagnosisNotes
       treatmentPlan: $treatmentPlan
       evolution: $evolution
@@ -677,9 +768,17 @@ mutation DeleteConsultationWithClinicContext($id: UUID!, $clinicId: UUID!) @auth
   consultation_update(
     first: {
       where: {
-        id: { eq: $id }
-        clinicId: { eq: $clinicId }
-        deletedAt: { isNull: true }
+        _and: [
+          { id: { eq: $id } }
+          { clinicId: { eq: $clinicId } }
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
       }
     }
     data: { deletedAt_expr: "request.time" }
@@ -752,4 +851,82 @@ mutation CreatePatientStudy(
     resultText: $resultText
     metadata: $metadata
   })
+}
+
+mutation CreateDoctor(
+  $clinicId: UUID!
+  $userId: UUID!
+  $professionalId: UUID!
+  $profileId: UUID!
+  $username: String!
+  $email: String!
+  $fullName: String!
+  $firebaseUid: String!
+  $specialties: String!
+  $templateType: String! = "GENERICA_MEDICO"
+) @auth(level: USER) @transaction {
+  user_update(
+    first: {
+      where: {
+        firebaseUid: { eq_expr: "auth.uid" }
+        clinic: { id: { eq: $clinicId } }
+        role: { eq: "admin" }
+        isActive: { eq: true }
+      }
+    }
+    data: { lastLoginAt_expr: "request.time" }
+  ) @check(message: "Solo un administrador puede registrar nuevos médicos")
+  user_insert(
+    data: {
+      id: $userId
+      clinicId: $clinicId
+      firebaseUid: $firebaseUid
+      username: $username
+      email: $email
+      fullName: $fullName
+      role: "medico"
+      permissions: "{}"
+      isActive: true
+      mustChangePassword: false
+    }
+  )
+  professional_insert(
+    data: {
+      id: $professionalId
+      clinicId: $clinicId
+      userId: $userId
+      fullName: $fullName
+      email: $email
+      isActive: true
+    }
+  )
+  userProfile_insert(
+    data: {
+      id: $profileId
+      clinicId: $clinicId
+      userId: $userId
+      firebaseUid: $firebaseUid
+      fullName: $fullName
+      specialties: $specialties
+      templateType: $templateType
+    }
+  )
+}
+
+mutation UpdateDoctorProfile(
+  $id: UUID!
+  $fullName: String!
+  $specialties: String!
+  $templateType: String!
+) @auth(level: USER, insecureReason: "Actualización de perfil médico por ID.") @transaction {
+  userProfile_update(
+    first: {
+      where: { id: { eq: $id } }
+    }
+    data: {
+      fullName: $fullName
+      specialties: $specialties
+      templateType: $templateType
+    }
+  )
 }

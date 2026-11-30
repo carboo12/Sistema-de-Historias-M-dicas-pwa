@@ -20,6 +20,12 @@ query GetSession @auth(level: USER) {
       fullName
       licenseNumber
     }
+    userProfile_on_user {
+      id
+      fullName
+      specialties
+      templateType
+    }
   }
 }
 
@@ -28,6 +34,12 @@ query ListPatients($q: String!, $limit: Int!, $offset: Int!) @auth(level: USER) 
     where: {
       _and: [
         { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
         { deletedAt: { isNull: true } }
         {
           _or: [
@@ -92,6 +104,12 @@ query CountPatients($q: String!) @auth(level: USER) {
     where: {
       _and: [
         { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
         { deletedAt: { isNull: true } }
         {
           _or: [
@@ -114,6 +132,12 @@ query ListPatientsByTerms($q1: String! = "", $q2: String! = "", $q3: String! = "
     where: {
       _and: [
         { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
         { deletedAt: { isNull: true } }
         { searchText: { contains: $q1 } }
         { searchText: { contains: $q2 } }
@@ -135,6 +159,12 @@ query ListPatientsByTerms($q1: String! = "", $q2: String! = "", $q3: String! = "
 query CountPatientsByTerms($q1: String! = "", $q2: String! = "", $q3: String! = "", $q4: String! = "", $q5: String! = "", $q6: String! = "") @auth(level: USER) {
   patients(where: { _and: [
     { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+    {
+      _or: [
+        { doctorId: { eq_expr: "auth.uid" } }
+        { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+      ]
+    }
     { deletedAt: { isNull: true } }
     { searchText: { contains: $q1 } }
     { searchText: { contains: $q2 } }
@@ -148,9 +178,17 @@ query CountPatientsByTerms($q1: String! = "", $q2: String! = "", $q3: String! = 
 query GetPatient($id: UUID!) @auth(level: USER) {
   patients(
     where: {
-      id: { eq: $id }
-      clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
-      deletedAt: { isNull: true }
+      _and: [
+        { id: { eq: $id } }
+        { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
+        { deletedAt: { isNull: true } }
+      ]
     }
     limit: 1
   ) {
@@ -202,7 +240,17 @@ query GetPatient($id: UUID!) @auth(level: USER) {
       recordedAt
     }
     consultations_on_patient(
-      where: { deletedAt: { isNull: true } }
+      where: {
+        _and: [
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { deletedAt: { isNull: true } }
+        ]
+      }
       orderBy: [{ consultedAt: DESC }]
       limit: 10000
     ) {
@@ -219,7 +267,18 @@ query GetPatient($id: UUID!) @auth(level: USER) {
       }
     }
     appointments_on_patient(
-      where: { status: { in: ["programada", "confirmada", "en_espera"] }, startsAt: { ge_expr: "request.time" } }
+      where: {
+        _and: [
+          {
+            _or: [
+              { doctorId: { eq_expr: "auth.uid" } }
+              { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+            ]
+          }
+          { status: { in: ["programada", "confirmada", "en_espera"] } }
+          { startsAt: { ge_expr: "request.time" } }
+        ]
+      }
       orderBy: [{ startsAt: ASC }]
       limit: 5
     ) {
@@ -238,8 +297,16 @@ query GetPatient($id: UUID!) @auth(level: USER) {
 query ListAgenda($start: Timestamp!, $end: Timestamp!) @auth(level: USER) {
   appointments(
     where: {
-      clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
-      startsAt: { ge: $start, lt: $end }
+      _and: [
+        { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
+        { startsAt: { ge: $start, lt: $end } }
+      ]
     }
     orderBy: [{ startsAt: ASC }]
     limit: 1000
@@ -277,13 +344,23 @@ query ListAgenda($start: Timestamp!, $end: Timestamp!) @auth(level: USER) {
 query ListAgendaForClinic($clinicId: UUID!, $start: Timestamp!, $end: Timestamp!) @auth(level: USER) {
   appointments(
     where: {
-      clinic: {
-        _and: [
-          { id: { eq: $clinicId } }
-          { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
-        ]
-      }
-      startsAt: { ge: $start, lt: $end }
+      _and: [
+        {
+          clinic: {
+            _and: [
+              { id: { eq: $clinicId } }
+              { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
+            ]
+          }
+        }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
+        { startsAt: { ge: $start, lt: $end } }
+      ]
     }
     orderBy: [{ startsAt: ASC }]
     limit: 1000
@@ -308,8 +385,16 @@ query ListAgendaForClinic($clinicId: UUID!, $start: Timestamp!, $end: Timestamp!
 query ListConsultations @auth(level: USER) {
   consultations(
     where: {
-      clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
-      deletedAt: { isNull: true }
+      _and: [
+        { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
+        { deletedAt: { isNull: true } }
+      ]
     }
     orderBy: [{ consultedAt: DESC }]
     limit: 60
@@ -335,9 +420,17 @@ query ListConsultations @auth(level: USER) {
 query GetConsultation($id: UUID!) @auth(level: USER) {
   consultations(
     where: {
-      id: { eq: $id }
-      clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } }
-      deletedAt: { isNull: true }
+      _and: [
+        { id: { eq: $id } }
+        { clinic: { users_on_clinic: { exist: { firebaseUid: { eq_expr: "auth.uid" } } } } }
+        {
+          _or: [
+            { doctorId: { eq_expr: "auth.uid" } }
+            { createdBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+          ]
+        }
+        { deletedAt: { isNull: true } }
+      ]
     }
     limit: 1
   ) {
@@ -358,6 +451,11 @@ query GetConsultation($id: UUID!) @auth(level: USER) {
     evolutionText
     studiesText
     prescriptionText
+    referralSpecialty
+    referralNote
+    studiesList
+    prescriptionsList
+    referralsList
     diagnosisNotes
     treatmentPlan
     evolution
@@ -485,5 +583,26 @@ query ClinicReports($from: Timestamp!, $to: Timestamp!, $limit: Int!, $offset: I
     createdAt
     sex
     birthDate
+  }
+}
+
+query ListDoctors @auth(level: USER, insecureReason: "Directorio de perfiles médicos visible para usuarios autenticados.") {
+  userProfiles(
+    orderBy: [{ createdAt: ASC }]
+  ) {
+    id
+    userId
+    firebaseUid
+    fullName
+    specialties
+    templateType
+    createdAt
+    user {
+      id
+      email
+      username
+      role
+      isActive
+    }
   }
 }

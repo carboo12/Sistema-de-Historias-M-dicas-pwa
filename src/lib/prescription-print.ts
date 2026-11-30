@@ -3,6 +3,12 @@ import { formatDate, formatDateOnly } from './format';
 
 const OFFICIAL_DOCTOR = 'Dr. Jhaxel Ameed García Rizo';
 
+function isOfficialDoctor(name?: string | null): boolean {
+  if (!name || !name.trim()) return true;
+  const clean = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return clean.includes('jhaxel') || clean.includes('ameed');
+}
+
 export function openClinicalPrintWindow() {
   const target = window.open('', '_blank', 'width=900,height=900');
   if (target) target.opener = null;
@@ -11,7 +17,10 @@ export function openClinicalPrintWindow() {
 
 export const openPrescriptionPrintWindow = openClinicalPrintWindow;
 
-interface ClinicalTextPrintInput {
+export interface ClinicalTextPrintInput {
+  clinicName?: string;
+  professionalName?: string;
+  specialtyName?: string | null;
   patientName: string;
   consultedAt: string;
   nextVisitAt?: string | null;
@@ -20,9 +29,25 @@ interface ClinicalTextPrintInput {
   content?: string;
   sections?: Array<{ title: string; content: string }>;
   logoUrl?: string;
+  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  specialtiesMultiline?: string | null;
 }
 
-interface PrescriptionPrintInput {
+export interface EvolutionPrintInput {
+  clinicName?: string;
+  professionalName?: string;
+  specialtyName?: string | null;
+  patientName: string;
+  consultedAt: string;
+  nextVisitAt?: string | null;
+  timezone?: string;
+  evolutionText: string;
+  logoUrl?: string;
+  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  specialtiesMultiline?: string | null;
+}
+
+export interface PrescriptionPrintInput {
   clinicName: string;
   patientName: string;
   recordNumber: string;
@@ -35,6 +60,23 @@ interface PrescriptionPrintInput {
   timezone?: string;
   logoUrl?: string;
   nextVisitAt?: string | null;
+  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  specialtiesMultiline?: string | null;
+}
+
+export interface ReferralPrintInput {
+  clinicName?: string;
+  professionalName?: string;
+  specialtyName?: string | null;
+  patientName: string;
+  consultedAt: string;
+  specialty?: string | null;
+  note: string;
+  nextVisitAt?: string | null;
+  timezone?: string;
+  logoUrl?: string;
+  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  specialtiesMultiline?: string | null;
 }
 
 function escapeHtml(value: string) {
@@ -44,6 +86,15 @@ function escapeHtml(value: string) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+function formatParagraphs(text?: string | null): string {
+  const trimmed = text?.trim() || '';
+  if (!trimmed) return '<p class="paragraph">Sin información registrada.</p>';
+  const rawParagraphs = trimmed.split(/\n\s*\n/);
+  return rawParagraphs
+    .map((p) => `<p class="paragraph">${escapeHtml(p.trim())}</p>`)
+    .join('');
 }
 
 function hasContent(item: NonNullable<Consultation['prescriptionItems']>[number]) {
@@ -62,9 +113,58 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
     ? escapeHtml(formatDateOnly(input.nextVisitAt))
     : '__________';
   const logoUrl = escapeHtml(input.logoUrl ?? `${window.location.origin}/logo-orthospine.png`);
+
+  const isOfficial = input.templateType
+    ? input.templateType === 'PRINCIPAL_DRX'
+    : isOfficialDoctor(input.professionalName);
+  const doctorName = isOfficial ? OFFICIAL_DOCTOR : (input.professionalName?.trim() || 'Médico Tratante');
+  const doctorSpecialty = input.specialtyName?.trim() || 'Médico Especialista';
+  const clinicName = input.clinicName?.trim() || 'ORTHO SPINE CENTER';
+  const watermarkUrl = isOfficial ? `${window.location.origin}/drx9000-watermark.png` : '';
+
+  const genericSpecialties = (input.specialtiesMultiline || input.specialtyName || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const headerDoctorHtml = isOfficial
+    ? `<h1 class="doctor-name">${OFFICIAL_DOCTOR}</h1>
+       <p class="specialty">Cirujano de Columna Vertebral<br>Ortopedista y Traumatólogo</p>
+       <p class="subspecialty">Cirugía Mínimamente Invasiva de Columna / Alta Especialidad en Cirugía de Columna Vertebral</p>
+       <p class="training">(INR / MÉXICO, STANFORD UNIVERSITY, / UMASS MEMORIAL MEDICAL CENTER, USA)</p>`
+    : `<h1 class="doctor-name">${escapeHtml(doctorName)}</h1>
+       ${genericSpecialties.length > 0 ? genericSpecialties.map((spec) => `<p class="specialty">${escapeHtml(spec)}</p>`).join('') : `<p class="specialty">${escapeHtml(doctorSpecialty)}</p>`}`;
+
+  const signatureHtml = isOfficial
+    ? `<div class="signature-space"></div>
+       <div class="signature-line">
+         <p class="signature-label">Firma y sello del médico</p>
+         <p class="signature-name">${OFFICIAL_DOCTOR}</p>
+       </div>`
+    : `<div class="signature-space"></div>
+       <div class="signature-line">
+         <p class="signature-label">Firma y sello del médico</p>
+         <p class="signature-name">${escapeHtml(doctorName)}</p>
+         ${genericSpecialties[0] ? `<p class="signature-spec">${escapeHtml(genericSpecialties[0])}</p>` : `<p class="signature-spec">${escapeHtml(doctorSpecialty)}</p>`}
+       </div>`;
+
+  const contactHtml = isOfficial
+    ? `<div class="next-visit"><span class="next-label">Próxima cita:</span><span class="next-value">${nextVisit}</span></div>
+       <p>Dirección: Semáforos de Plaza el Sol 1c. al Sur y 1 c. abajo, Los Robles.</p>
+       <p>Managua - Nicaragua. Tels.: 22524048 • 85464804</p>
+       <p>www.orthospinecenternicaragua.com</p>
+       <p>clinica@orthospinecenternicaragua.com</p>`
+    : `<div class="next-visit"><span class="next-label">Próxima cita:</span><span class="next-value">${nextVisit}</span></div>
+       <p>Atención médica profesional y personalizada.</p>`;
+
   const content = input.sections?.length
-    ? input.sections.map((section) => `<section class="clinical-section"><h2>${escapeHtml(section.title)}</h2><div class="content">${escapeHtml(section.content.trim() || 'Sin información registrada.')}</div></section>`).join('')
-    : `<div class="content">${escapeHtml(input.content?.trim() || ' ')}</div>`;
+    ? input.sections
+        .map(
+          (section) =>
+            `<section class="clinical-section"><h2>${escapeHtml(section.title)}</h2><div class="content">${formatParagraphs(section.content)}</div></section>`
+        )
+        .join('')
+    : `<div class="content">${formatParagraphs(input.content)}</div>`;
 
   doc.open();
   doc.write(`<!doctype html>
@@ -76,51 +176,225 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
 <style>
   @page { size: letter; margin: 10mm 12mm; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
-  body { color: #252525; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .sheet { min-height: 259mm; display: flex; flex-direction: column; }
-  .header { display: grid; grid-template-columns: 42mm 1fr; align-items: center; gap: 7mm; min-height: 39mm; }
+  html, body { margin: 0; padding: 0; height: auto; min-height: 100%; background: #fff; }
+  body {
+    color: #252525;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sheet {
+    min-height: 250mm;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-inside: auto;
+    break-inside: auto;
+  }
+  .header {
+    display: grid;
+    grid-template-columns: 42mm 1fr;
+    align-items: center;
+    gap: 7mm;
+    min-height: 38mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .header.header-generic {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 28mm;
+    border-bottom: .25mm solid #cbd5e1;
+    padding-bottom: 2.5mm;
+  }
+  .header.header-generic .logo { display: none !important; }
   .logo { display: block; width: 42mm; height: auto; object-fit: contain; }
   .doctor { text-align: center; }
-  .doctor-name { color: #333; font-family: "Segoe Script", "Brush Script MT", "URW Chancery L", cursive; font-size: 19pt; font-style: italic; font-weight: 500; line-height: 1.2; margin: 0 0 1.5mm; }
-  .specialty { font-size: 9.2pt; font-weight: 700; line-height: 1.25; margin: 0; }
-  .subspecialty { font-size: 8.2pt; line-height: 1.25; margin: 2mm 0 0; }
-  .training { font-size: 7.4pt; line-height: 1.2; margin: .5mm 0 0; }
-  .patient-row { align-items: baseline; border-bottom: .35mm solid #444; display: grid; grid-template-columns: 1fr 47mm; gap: 5mm; margin-top: 8mm; min-height: 12mm; padding-bottom: 1.5mm; }
+  .doctor-generic { width: 100%; text-align: center; }
+  .doctor-name {
+    color: #222;
+    font-family: "Segoe Script", "Brush Script MT", "URW Chancery L", cursive;
+    font-size: 19pt;
+    font-style: italic;
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0 0 1.5mm;
+  }
+  .specialty { font-size: 9pt; font-weight: 700; line-height: 1.25; margin: 0; }
+  .subspecialty { font-size: 8pt; line-height: 1.25; margin: 2mm 0 0; color: #444; }
+  .training { font-size: 7.2pt; line-height: 1.2; margin: .5mm 0 0; }
+  .patient-row {
+    align-items: baseline;
+    border-bottom: .35mm solid #444;
+    display: grid;
+    grid-template-columns: 1fr 47mm;
+    gap: 5mm;
+    margin-top: 5mm;
+    min-height: 10mm;
+    padding-bottom: 1.5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
   .patient-field, .date-field { display: flex; align-items: baseline; gap: 2mm; min-width: 0; }
-  .field-label { flex: none; font-size: 9pt; }
-  .field-value { font-size: 10pt; font-weight: 600; overflow-wrap: anywhere; }
-  .main { flex: 1; min-height: 125mm; padding: 7mm 2mm; background-image: url("${escapeHtml(`${window.location.origin}/drx9000-watermark.png`)}"); background-position: center; background-repeat: no-repeat; background-size: 148mm auto; }
-  .section-title { color: #555; font-size: 8.5pt; font-weight: 700; letter-spacing: .08em; margin: 0 0 4mm; text-transform: uppercase; }
-  .content { font-size: 11pt; line-height: 1.45; min-height: 70mm; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .clinical-section { margin: 0 0 8mm; }
-  .clinical-section h2 { border-bottom: .25mm solid #bbb; color: #555; font-size: 9pt; letter-spacing: .06em; margin: 0 0 3mm; padding-bottom: 1.5mm; text-transform: uppercase; break-after: avoid; page-break-after: avoid; }
+  .field-label { flex: none; font-size: 8.5pt; font-weight: 600; }
+  .field-value { font-size: 9.5pt; font-weight: 600; overflow-wrap: anywhere; }
+  .main {
+    flex: 1;
+    height: auto;
+    min-height: 110mm;
+    padding: 6mm 2mm;
+    overflow: visible;
+    break-inside: auto;
+    page-break-inside: auto;
+    ${watermarkUrl ? `background-image: url("${escapeHtml(watermarkUrl)}"); background-position: center 30%; background-repeat: no-repeat; background-size: 140mm auto;` : ''}
+  }
+  .section-title {
+    color: #555;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: .08em;
+    margin: 0 0 3mm;
+    text-transform: uppercase;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .content {
+    font-size: 10.5pt;
+    line-height: 1.5;
+    min-height: 50mm;
+    overflow-wrap: anywhere;
+    overflow: visible;
+    height: auto;
+  }
+  .content p, .paragraph {
+    margin: 0 0 3.5mm;
+    white-space: pre-wrap;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .clinical-section {
+    margin: 0 0 6mm;
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  .clinical-section h2 {
+    border-bottom: .25mm solid #bbb;
+    color: #555;
+    font-size: 8.5pt;
+    letter-spacing: .06em;
+    margin: 0 0 2.5mm;
+    padding-bottom: 1.5mm;
+    text-transform: uppercase;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
   .clinical-section .content { min-height: 0; }
-  .print-footer { align-items: flex-end; display: grid; grid-template-columns: 1fr 72mm; gap: 8mm; margin-top: auto; min-height: 32mm; break-inside: avoid; page-break-inside: avoid; }
-  .contact { font-size: 8.2pt; line-height: 1.32; }
+  .print-footer {
+    align-items: flex-end;
+    display: grid;
+    grid-template-columns: 1fr 72mm;
+    gap: 8mm;
+    margin-top: auto;
+    padding-top: 6mm;
+    min-height: 30mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .contact { font-size: 8pt; line-height: 1.3; }
   .next-visit { align-items: baseline; display: flex; gap: 2mm; margin-bottom: 2mm; }
   .next-label { font-weight: 600; }
   .next-value { border-bottom: .3mm solid #555; flex: 1; min-height: 5mm; padding-left: 1mm; }
   .contact p { margin: .5mm 0; }
-  .signature { padding-bottom: 1mm; text-align: center; }
-  .signature-space { height: 22mm; }
-  .signature-line { border-top: .35mm solid #444; padding-top: 2mm; }
-  .signature-name { font-family: "Segoe Script", "Brush Script MT", "URW Chancery L", cursive; font-size: 12pt; font-style: italic; margin: 0; }
+  .signature { padding-bottom: 1mm; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+  .signature-space { height: 18mm; }
+  .signature-line { border-top: .35mm solid #444; padding-top: 2mm; break-inside: avoid; page-break-inside: avoid; }
+  .signature-label {
+    font-size: 7.5pt;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #666;
+    margin: 0 0 1mm;
+  }
+  .signature-name {
+    font-family: "Segoe Script", "Brush Script MT", "URW Chancery L", cursive;
+    font-size: 11.5pt;
+    font-style: italic;
+    margin: 0;
+  }
+  .signature-name-generic {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10pt;
+    font-weight: 700;
+    font-style: normal;
+    color: #222;
+  }
+  .signature-spec {
+    font-size: 8pt;
+    color: #555;
+    margin: 1mm 0 0;
+  }
   @media print {
-    .sheet { min-height: 259mm; }
-    .print-footer { break-inside: avoid; page-break-inside: avoid; }
+    @page { size: letter; margin: 8mm 10mm; }
+    html, body {
+      height: auto;
+      min-height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    .sheet {
+      height: auto;
+      min-height: 100%;
+      max-height: none !important;
+      overflow: visible !important;
+      page-break-inside: auto !important;
+      break-inside: auto !important;
+    }
+    .header, .patient-row {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .main {
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      page-break-inside: auto !important;
+      break-inside: auto !important;
+    }
+    .content {
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    .content p, .paragraph {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .clinical-section h2 {
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    .print-footer {
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+      margin-top: auto;
+    }
   }
 </style>
 </head>
 <body>
   <article class="sheet">
-    <header class="header">
-      <img class="logo" src="${logoUrl}" alt="ORTHO SPINE CENTER">
-      <div class="doctor">
-        <h1 class="doctor-name">${OFFICIAL_DOCTOR}</h1>
-        <p class="specialty">Cirujano de Columna Vertebral<br>Ortopedista y Traumatólogo</p>
-        <p class="subspecialty">Cirugía Mínimamente Invasiva de Columna / Alta Especialidad en Cirugía de Columna Vertebral</p>
-        <p class="training">(INR / MÉXICO, STANFORD UNIVERSITY, / UMASS MEMORIAL MEDICAL CENTER, USA)</p>
+    <header class="header ${isOfficial ? '' : 'header-generic'}">
+      ${isOfficial ? `<img class="logo" src="${logoUrl}" alt="${escapeHtml(clinicName)}">` : ''}
+      <div class="doctor ${isOfficial ? '' : 'doctor-generic'}">
+        ${headerDoctorHtml}
       </div>
     </header>
 
@@ -135,15 +409,10 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
 
     <footer class="print-footer">
       <div class="contact">
-        <div class="next-visit"><span class="next-label">Próxima cita:</span><span class="next-value">${nextVisit}</span></div>
-        <p>Dirección: Semáforos de Plaza el Sol 1c. al Sur y 1 c. abajo, Los Robles.</p>
-        <p>Managua - Nicaragua. Tels.: 22524048 • 85464804</p>
-        <p>www.orthospinecenternicaragua.com</p>
-        <p>clinica@orthospinecenternicaragua.com</p>
+        ${contactHtml}
       </div>
       <div class="signature">
-        <div class="signature-space"></div>
-        <div class="signature-line"><p class="signature-name">${OFFICIAL_DOCTOR}</p></div>
+        ${signatureHtml}
       </div>
     </footer>
   </article>
@@ -168,6 +437,23 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
   }
 }
 
+export function renderEvolutionPrint(target: Window, input: EvolutionPrintInput) {
+  renderClinicalTextPrint(target, {
+    clinicName: input.clinicName,
+    professionalName: input.professionalName,
+    specialtyName: input.specialtyName,
+    patientName: input.patientName,
+    consultedAt: input.consultedAt,
+    nextVisitAt: input.nextVisitAt,
+    timezone: input.timezone,
+    sectionTitle: 'Evolución / Nota médica',
+    content: input.evolutionText?.trim() || 'Sin nota médica registrada.',
+    logoUrl: input.logoUrl,
+    templateType: input.templateType,
+    specialtiesMultiline: input.specialtiesMultiline
+  });
+}
+
 export function renderPrescriptionPrint(target: Window, input: PrescriptionPrintInput) {
   const itemsText = input.items.filter(hasContent).map((item) => [
     item.medication,
@@ -181,12 +467,39 @@ export function renderPrescriptionPrint(target: Window, input: PrescriptionPrint
   ].filter(Boolean).join('\n')).join('\n\n');
 
   renderClinicalTextPrint(target, {
+    clinicName: input.clinicName,
+    professionalName: input.professionalName,
     patientName: input.patientName,
     consultedAt: input.consultedAt,
     nextVisitAt: input.nextVisitAt,
     timezone: input.timezone,
     sectionTitle: 'Receta médica',
     content: input.legacyText?.trim() || itemsText,
-    logoUrl: input.logoUrl
+    logoUrl: input.logoUrl,
+    templateType: input.templateType,
+    specialtiesMultiline: input.specialtiesMultiline
+  });
+}
+
+export function renderReferralPrint(target: Window, input: ReferralPrintInput) {
+  const specialtyLine = input.specialty?.trim()
+    ? `Especialidad / Médico al que se refiere: ${input.specialty.trim()}`
+    : '';
+  const noteContent = input.note?.trim() || 'Sin motivo de referencia registrado.';
+  const content = specialtyLine ? `${specialtyLine}\n\n${noteContent}` : noteContent;
+
+  renderClinicalTextPrint(target, {
+    clinicName: input.clinicName,
+    professionalName: input.professionalName,
+    specialtyName: input.specialtyName,
+    patientName: input.patientName,
+    consultedAt: input.consultedAt,
+    nextVisitAt: input.nextVisitAt,
+    timezone: input.timezone,
+    sectionTitle: 'Referencia médica / Interconsulta',
+    content,
+    logoUrl: input.logoUrl,
+    templateType: input.templateType,
+    specialtiesMultiline: input.specialtiesMultiline
   });
 }

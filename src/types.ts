@@ -1,5 +1,28 @@
 export type Role = 'admin' | 'medico' | 'enfermeria' | 'recepcion' | 'facturacion' | 'solo_lectura';
 
+export type PrintTemplateType = 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+
+export interface UserProfileData {
+  id: string;
+  fullName: string;
+  specialties: string;
+  templateType: PrintTemplateType;
+}
+
+export interface DoctorAccount {
+  id: string;
+  userId: string;
+  firebaseUid: string;
+  fullName: string;
+  specialties: string;
+  templateType: PrintTemplateType;
+  createdAt: string;
+  email: string | null;
+  username: string;
+  isActive: boolean;
+  role: string;
+}
+
 export interface User {
   id: string;
   clinicId: string;
@@ -12,6 +35,7 @@ export interface User {
   role: Role;
   professionalId: string | null;
   mustChangePassword: boolean;
+  profile?: UserProfileData | null;
 }
 
 export interface Patient {
@@ -49,6 +73,7 @@ export interface Patient {
   consultationCount?: number;
   lastVisitAt?: string | null;
   nextAppointmentAt?: string | null;
+  doctorId?: string | null;
 }
 
 export interface PatientHistoryItem {
@@ -75,6 +100,17 @@ export interface ConsultationSummary {
   record_number?: string;
 }
 
+export interface ConsultationOrder {
+  id: string;
+  text: string;
+}
+
+export interface ConsultationReferral {
+  id: string;
+  specialty: string;
+  note: string;
+}
+
 export interface Consultation {
   id: string;
   patientId: string;
@@ -99,6 +135,11 @@ export interface Consultation {
   evolutionText: string | null;
   studiesText: string | null;
   prescriptionText: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: ConsultationOrder[];
+  prescriptionsList?: ConsultationOrder[];
+  referralsList?: ConsultationReferral[];
   diagnosisNotes: string | null;
   treatmentPlan: string | null;
   evolution: string | null;
@@ -117,6 +158,7 @@ export interface Consultation {
   vitals: Record<string, string>;
   status: 'borrador' | 'firmada' | 'anulada';
   signedAt: string | null;
+  doctorId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -145,6 +187,7 @@ export interface Appointment {
     | 'reprogramada';
   notes: string | null;
   consultationId: string | null;
+  doctorId?: string | null;
 }
 
 export interface AgendaResponse {

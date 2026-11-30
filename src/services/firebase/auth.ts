@@ -1,6 +1,10 @@
-﻿import {
+import {
   signInWithEmailAndPassword,
   signOut,
+  createUserWithEmailAndPassword,
+  updatePassword,
+  connectAuthEmulator,
+  getAuth,
   type User as FirebaseUser
 } from 'firebase/auth';
 import {
@@ -10,8 +14,9 @@ import {
 } from '@historias/dataconnect';
 import { QueryFetchPolicy } from 'firebase/data-connect';
 import { ApiError } from '../../lib/api';
-import type { Role, User } from '../../types';
-import { requireFirebase } from './client';
+import type { Role, User, PrintTemplateType } from '../../types';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { requireFirebase, firebaseConfig } from './client';
 
 type SessionRecord = GetSessionData['users'][number];
 
@@ -58,7 +63,15 @@ function mapSession(record: SessionRecord): User {
     fullName: record.fullName,
     role: record.role as Role,
     professionalId: record.professional_on_user?.id ?? null,
-    mustChangePassword: record.mustChangePassword
+    mustChangePassword: record.mustChangePassword,
+    profile: record.userProfile_on_user
+      ? {
+          id: record.userProfile_on_user.id,
+          fullName: record.userProfile_on_user.fullName,
+          specialties: record.userProfile_on_user.specialties,
+          templateType: (record.userProfile_on_user.templateType as PrintTemplateType) || 'GENERICA_MEDICO'
+        }
+      : null
   };
 }
 
@@ -144,6 +157,95 @@ export async function getFirebaseSession(): Promise<User> {
 export async function signOutFromFirebase(): Promise<void> {
   const { auth } = requireFirebase();
   await signOut(auth);
+}
+
+export async function createDoctorAuthAccount(email: string, password: string): Promise<string> {
+  const secondaryAppName = `SecondaryAuth_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
+  try {
+    const secondaryAuth = getAuth(secondaryApp);
+    if (import.meta.env.VITE_FIREBASE_USE_EMULATORS === 'true') {
+      const host = import.meta.env.VITE_FIREBASE_EMULATOR_HOST || '127.0.0.1';
+      connectAuthEmulator(secondaryAuth, `http://${host}:9099`, { disableWarnings: true });
+    }
+    const credential = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      email.trim().toLowerCase(),
+      password
+    );
+    const uid = credential.user.uid;
+    await signOut(secondaryAuth);
+    return uid;
+  } catch (error) {
+    throw toApiError(error);
+  } finally {
+    await deleteApp(secondaryApp).catch(() => {});
+  }
+}
+
+export async function updateCurrentUserPassword(newPassword: string): Promise<void> {
+  const { auth } = requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new ApiError('No hay sesión activa', 401, 'unauthorized');
+
+  let clientUpdated = false;
+  try {
+    await updatePassword(user, newPassword);
+    clientUpdated = true;
+  } catch (err: any) {
+    if (err.code !== 'auth/requires-recent-login') {
+      console.warn('[Firebase Auth] Client updatePassword failed, trying server fallback:', err.message);
+    }
+  }
+
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`
+      },
+      body: JSON.stringify({ newPassword })
+    });
+
+    if (!res.ok && !clientUpdated) {
+      const data = await res.json().catch(() => ({}));
+      throw new ApiError(data.error?.message || 'Error al cambiar la contraseña en el servidor', res.status);
+    }
+  } catch (fetchErr) {
+    if (!clientUpdated) {
+      throw fetchErr instanceof ApiError ? fetchErr : new ApiError('Error al cambiar la contraseña', 500);
+    }
+  }
+}
+
+export async function adminChangeDoctorPassword(
+  userId: string,
+  newPassword: string,
+  firebaseUid?: string
+): Promise<void> {
+  const { auth } = requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new ApiError('No hay sesión activa', 401, 'unauthorized');
+
+  const idToken = await user.getIdToken();
+  const res = await fetch(`/api/doctors/${userId}/password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`
+    },
+    body: JSON.stringify({
+      password: newPassword,
+      firebaseUid
+    })
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error?.message || 'Error al actualizar la contraseña del médico en el servidor', res.status);
+  }
 }
 
 

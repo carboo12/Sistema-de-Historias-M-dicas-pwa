@@ -187,12 +187,12 @@ export async function patientRoutes(app) {
              clinic_id, record_number, document_type, document_number, document_verified,
              full_name, first_name, last_name, birth_date, age_override, sex, marital_status,
              phone, mobile, email, address, city, state, country, nationality,
-             occupation, allergies_notes, current_diagnosis_summary, notes, is_private, created_by
+             occupation, allergies_notes, current_diagnosis_summary, notes, is_private, created_by, doctor_id
            ) values (
              $1, $2, $3, $4, $5,
              $6, $7, $8, $9, $10, $11, $12,
              $13, $14, $15, $16, $17, $18, $19, $20,
-             $21, $22, $23, $24, $25, $26
+             $21, $22, $23, $24, $25, $26, $27
            ) returning *`,
           [
             request.user.clinicId,
@@ -220,7 +220,8 @@ export async function patientRoutes(app) {
             text(body.currentDiagnosisSummary, 4000),
             text(body.notes, 2000),
             body.isPrivate !== false,
-            request.user.sub
+            request.user.sub,
+            request.user.firebaseUid || request.user.sub
           ]
         );
         await audit(client, request, 'create', 'patient', inserted.rows[0].id, null, {

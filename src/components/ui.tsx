@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -7,7 +8,7 @@ import {
   type TextareaHTMLAttributes
 } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Loader2, X } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, X } from 'lucide-react';
 import { cn, initials } from '../lib/format';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -104,6 +105,34 @@ export function Field({
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn('input', className)} {...props} />;
+}
+
+export function PasswordInput({
+  className,
+  wrapperClassName,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { wrapperClassName?: string }) {
+  const [show, setShow] = useState(false);
+
+  return (
+    <div className={cn('relative', wrapperClassName)}>
+      <input
+        {...props}
+        type={show ? 'text' : 'password'}
+        className={cn('input pr-10', className)}
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={() => setShow((v) => !v)}
+        className="focus-ring absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink/40 hover:bg-ink/5 hover:text-ink transition"
+        aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        title={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+      >
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {

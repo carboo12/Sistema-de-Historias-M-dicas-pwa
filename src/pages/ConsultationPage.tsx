@@ -10,9 +10,11 @@ import {
   FileText,
   Mail,
   Lock,
+  Plus,
   Printer,
   Save,
   Search,
+  Share2,
   ShieldCheck,
   Stethoscope,
   Trash2
@@ -35,7 +37,7 @@ import {
   buildMailtoUrl,
   buildPrescriptionEmailBody
 } from '../lib/clinical-email';
-import { openClinicalPrintWindow, openPrescriptionPrintWindow, renderClinicalTextPrint, renderPrescriptionPrint } from '../lib/prescription-print';
+import { openClinicalPrintWindow, openPrescriptionPrintWindow, renderClinicalTextPrint, renderEvolutionPrint, renderPrescriptionPrint, renderReferralPrint } from '../lib/prescription-print';
 import { printConsultation } from '../lib/consultation-print';
 import { getOfflineConsultation, isNetworkUnavailable, registerOfflineConsultationSync, saveOfflineConsultation } from '../lib/offline-consultations';
 import {
@@ -46,13 +48,18 @@ import {
   sexLabel,
   statusBadgeClass
 } from '../lib/format';
-import type { Consultation, ConsultationSummary, PatientDetail } from '../types';
+import type { Consultation, ConsultationOrder, ConsultationReferral, ConsultationSummary, PatientDetail } from '../types';
 
 interface ConsultationForm {
   reason: string;
   evolutionText: string;
   studiesText: string;
   prescriptionText: string;
+  studiesList: ConsultationOrder[];
+  prescriptionsList: ConsultationOrder[];
+  referralsList: ConsultationReferral[];
+  referralSpecialty: string;
+  referralNote: string;
   currentIllness: string;
   physicalExam: string;
   functionalExam: string;
@@ -66,11 +73,66 @@ interface ConsultationForm {
 }
 
 function toForm(consultation: Consultation): ConsultationForm {
+  let initialStudies: ConsultationOrder[] = [];
+  if (Array.isArray(consultation.studiesList) && consultation.studiesList.length > 0) {
+    initialStudies = consultation.studiesList.map((item, idx) => ({
+      id: item.id || `study-${idx + 1}`,
+      text: typeof item === 'string' ? item : (item.text ?? '')
+    }));
+  } else if (consultation.studiesText || consultation.studies) {
+    initialStudies = [{ id: 'study-1', text: consultation.studiesText ?? consultation.studies ?? '' }];
+  } else {
+    initialStudies = [{ id: 'study-1', text: '' }];
+  }
+
+  let initialPrescriptions: ConsultationOrder[] = [];
+  if (Array.isArray(consultation.prescriptionsList) && consultation.prescriptionsList.length > 0) {
+    initialPrescriptions = consultation.prescriptionsList.map((item, idx) => ({
+      id: item.id || `rx-${idx + 1}`,
+      text: typeof item === 'string' ? item : (item.text ?? '')
+    }));
+  } else if (consultation.prescriptionText) {
+    initialPrescriptions = [{ id: 'rx-1', text: consultation.prescriptionText }];
+  } else if (consultation.prescriptionItems && consultation.prescriptionItems.length > 0) {
+    const formatted = consultation.prescriptionItems
+      .map((item) =>
+        [item.medication, item.presentation, item.dose, item.frequency, item.route, item.duration, item.quantity, item.instructions]
+          .filter(Boolean)
+          .join(' · ')
+      )
+      .join('\n');
+    initialPrescriptions = [{ id: 'rx-1', text: formatted }];
+  } else {
+    initialPrescriptions = [{ id: 'rx-1', text: '' }];
+  }
+
+  let initialReferrals: ConsultationReferral[] = [];
+  if (Array.isArray(consultation.referralsList) && consultation.referralsList.length > 0) {
+    initialReferrals = consultation.referralsList.map((item, idx) => ({
+      id: item.id || `ref-${idx + 1}`,
+      specialty: item.specialty ?? '',
+      note: item.note ?? ''
+    }));
+  } else if (consultation.referralSpecialty || consultation.referralNote) {
+    initialReferrals = [{
+      id: 'ref-1',
+      specialty: consultation.referralSpecialty ?? '',
+      note: consultation.referralNote ?? ''
+    }];
+  } else {
+    initialReferrals = [{ id: 'ref-1', specialty: '', note: '' }];
+  }
+
   return {
     reason: consultation.reason ?? '',
     evolutionText: consultation.evolutionText ?? (consultation.status === 'borrador' ? '' : [consultation.reason, consultation.currentIllness, consultation.physicalExam, consultation.functionalExam, consultation.diagnosisNotes, consultation.treatmentPlan, consultation.evolution, consultation.plan].filter(Boolean).join('\n\n')),
     studiesText: consultation.studiesText ?? consultation.studies ?? '',
-    prescriptionText: consultation.prescriptionText ?? consultation.prescriptionItems?.map((item) => [item.medication, item.presentation, item.dose, item.frequency, item.route, item.duration, item.quantity, item.instructions].filter(Boolean).join(' · ')).filter(Boolean).join('\n') ?? [consultation.plan, consultation.treatmentPlan].filter(Boolean).join('\n\n'),
+    prescriptionText: consultation.prescriptionText ?? '',
+    studiesList: initialStudies,
+    prescriptionsList: initialPrescriptions,
+    referralsList: initialReferrals,
+    referralSpecialty: consultation.referralSpecialty ?? '',
+    referralNote: consultation.referralNote ?? '',
     currentIllness: consultation.currentIllness ?? '',
     physicalExam: consultation.physicalExam ?? '',
     functionalExam: consultation.functionalExam ?? '',
@@ -127,8 +189,9 @@ export function ConsultationPage() {
   const [signError, setSignError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editingHistorical, setEditingHistorical] = useState(() => Boolean((location.state as { startInEdit?: boolean } | null)?.startInEdit));
-  const [activeSection, setActiveSection] = useState<'evolution' | 'studies' | 'prescription'>('evolution');
+  const [activeSection, setActiveSection] = useState<'evolution' | 'studies' | 'prescription' | 'referral'>('evolution');
   const [emailDialog, setEmailDialog] = useState<'evolution' | 'prescription' | null>(null);
+  const [emailPrescriptionIndex, setEmailPrescriptionIndex] = useState<number | null>(null);
   const [emailRecipient, setEmailRecipient] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
 
@@ -213,11 +276,46 @@ export function ConsultationPage() {
     };
   }, [id]);
 
-  const buildPayload = () => ({
-    ...(form ?? {}),
-    status: detail.data?.consultation.status ?? 'borrador',
-    nextVisitAt: nextVisitAt ? `${nextVisitAt}T12:00:00.000Z` : null,
-  });
+  const buildPayload = () => {
+    const combinedStudies = (form?.studiesList ?? [])
+      .map((item, idx) => ((form?.studiesList.length ?? 0) > 1 ? `Orden de Estudio #${idx + 1}:\n${item.text.trim()}` : item.text.trim()))
+      .filter(Boolean)
+      .join('\n\n');
+    const combinedPrescriptions = (form?.prescriptionsList ?? [])
+      .map((item, idx) => ((form?.prescriptionsList.length ?? 0) > 1 ? `Receta #${idx + 1}:\n${item.text.trim()}` : item.text.trim()))
+      .filter(Boolean)
+      .join('\n\n');
+    const validReferrals = form?.referralsList ?? [];
+    const combinedReferralNote = validReferrals
+      .map((item, idx) => {
+        const spec = item.specialty.trim() ? `Especialidad / Médico: ${item.specialty.trim()}\n` : '';
+        const note = item.note.trim();
+        if (!spec && !note) return '';
+        return validReferrals.length > 1
+          ? `Referencia Médica #${idx + 1}:\n${spec}${note}`
+          : `${spec}${note}`;
+      })
+      .filter(Boolean)
+      .join('\n\n');
+    const firstSpecialty = validReferrals.find((r) => r.specialty.trim())?.specialty.trim() ?? form?.referralSpecialty?.trim() ?? '';
+
+    return {
+      ...(form ?? {}),
+      studiesText: combinedStudies,
+      prescriptionText: combinedPrescriptions,
+      studiesList: (form?.studiesList ?? []).map((item) => ({ id: item.id, text: item.text })),
+      prescriptionsList: (form?.prescriptionsList ?? []).map((item) => ({ id: item.id, text: item.text })),
+      referralsList: (form?.referralsList ?? []).map((item) => ({
+        id: item.id,
+        specialty: item.specialty,
+        note: item.note
+      })),
+      referralSpecialty: firstSpecialty,
+      referralNote: combinedReferralNote,
+      status: detail.data?.consultation.status ?? 'borrador',
+      nextVisitAt: nextVisitAt ? `${nextVisitAt}T12:00:00.000Z` : null,
+    };
+  };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -414,6 +512,108 @@ export function ConsultationPage() {
     setError(null);
   }
 
+  function addStudyOrder() {
+    setForm((current) => {
+      if (!current) return current;
+      const next = [
+        ...current.studiesList,
+        { id: `study-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text: '' }
+      ];
+      return { ...current, studiesList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function removeStudyOrder(id: string) {
+    setForm((current) => {
+      if (!current) return current;
+      if (current.studiesList.length <= 1) return current;
+      const next = current.studiesList.filter((item) => item.id !== id);
+      return { ...current, studiesList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function updateStudyOrder(id: string, text: string) {
+    setForm((current) => {
+      if (!current) return current;
+      const next = current.studiesList.map((item) => (item.id === id ? { ...item, text } : item));
+      return { ...current, studiesList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function addPrescriptionOrder() {
+    setForm((current) => {
+      if (!current) return current;
+      const next = [
+        ...current.prescriptionsList,
+        { id: `rx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text: '' }
+      ];
+      return { ...current, prescriptionsList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function removePrescriptionOrder(id: string) {
+    setForm((current) => {
+      if (!current) return current;
+      if (current.prescriptionsList.length <= 1) return current;
+      const next = current.prescriptionsList.filter((item) => item.id !== id);
+      return { ...current, prescriptionsList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function updatePrescriptionOrder(id: string, text: string) {
+    setForm((current) => {
+      if (!current) return current;
+      const next = current.prescriptionsList.map((item) => (item.id === id ? { ...item, text } : item));
+      return { ...current, prescriptionsList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function addReferralOrder() {
+    setForm((current) => {
+      if (!current) return current;
+      const next = [
+        ...current.referralsList,
+        { id: `ref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, specialty: '', note: '' }
+      ];
+      return { ...current, referralsList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function removeReferralOrder(id: string) {
+    setForm((current) => {
+      if (!current) return current;
+      if (current.referralsList.length <= 1) return current;
+      const next = current.referralsList.filter((item) => item.id !== id);
+      return { ...current, referralsList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
+  function updateReferralOrder(id: string, field: 'specialty' | 'note', value: string) {
+    setForm((current) => {
+      if (!current) return current;
+      const next = current.referralsList.map((item) => (item.id === id ? { ...item, [field]: value } : item));
+      return { ...current, referralsList: next };
+    });
+    setSaveMessage(null);
+    setError(null);
+  }
+
   function cancelHistoricalEdit() {
     const original = toForm(consultation);
     const originalDate = toDateInput(consultation.nextVisitAt);
@@ -438,42 +638,203 @@ export function ConsultationPage() {
     setSignOpen(true);
   }
 
-  function printPrescription() {
+  const printDoctorName = user?.profile?.fullName || consultation.professionalName || user?.fullName || 'Médico Tratante';
+  const printTemplateType = user?.profile?.templateType;
+  const printSpecialties = user?.profile?.specialties;
+
+  function printIndividualPrescription(index: number) {
+    const rx = form?.prescriptionsList[index];
+    if (!rx) return;
     const target = openPrescriptionPrintWindow();
     if (!target) { setError('Permite las ventanas emergentes para imprimir la receta.'); return; }
     renderPrescriptionPrint(target, {
-      clinicName: user?.clinicName ?? 'Clínica', patientName: consultation.patientName,
-      recordNumber: consultation.recordNumber, consultedAt: consultation.consultedAt,
-      professionalName: consultation.professionalName,
+      clinicName: user?.clinicName ?? 'Clínica',
+      patientName: consultation.patientName,
+      recordNumber: consultation.recordNumber,
+      consultedAt: consultation.consultedAt,
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
       items: [],
-      legacyText: form?.prescriptionText ?? '',
+      legacyText: rx.text,
       patientBirthDate: consultation.birthDate,
       nextVisitAt,
       timezone
     });
   }
 
+  function printPrescription() {
+    const target = openPrescriptionPrintWindow();
+    if (!target) { setError('Permite las ventanas emergentes para imprimir la receta.'); return; }
+    const combinedText = (form?.prescriptionsList ?? [])
+      .map((item, idx) => ((form?.prescriptionsList.length ?? 0) > 1 ? `Receta #${idx + 1}:\n${item.text.trim()}` : item.text.trim()))
+      .filter(Boolean)
+      .join('\n\n') || form?.prescriptionText || '';
+    renderPrescriptionPrint(target, {
+      clinicName: user?.clinicName ?? 'Clínica',
+      patientName: consultation.patientName,
+      recordNumber: consultation.recordNumber,
+      consultedAt: consultation.consultedAt,
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
+      items: [],
+      legacyText: combinedText,
+      patientBirthDate: consultation.birthDate,
+      nextVisitAt,
+      timezone
+    });
+  }
+
+  function printEvolution() {
+    const target = openClinicalPrintWindow();
+    if (!target) { setError('Permite las ventanas emergentes para imprimir la evolución.'); return; }
+    renderEvolutionPrint(target, {
+      clinicName: user?.clinicName ?? 'Clínica',
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
+      patientName: consultation.patientName,
+      consultedAt: consultation.consultedAt,
+      nextVisitAt,
+      timezone,
+      evolutionText: renderedForm.evolutionText
+    });
+  }
+
+  function printIndividualStudy(index: number) {
+    const study = form?.studiesList[index];
+    if (!study) return;
+    const target = openClinicalPrintWindow();
+    if (!target) { setError('Permite las ventanas emergentes para imprimir el estudio.'); return; }
+    renderClinicalTextPrint(target, {
+      clinicName: user?.clinicName ?? 'Clínica',
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
+      patientName: consultation.patientName,
+      consultedAt: consultation.consultedAt,
+      nextVisitAt,
+      timezone,
+      sectionTitle: `Orden de Estudio #${index + 1}`,
+      content: study.text
+    });
+  }
+
   function printStudies() {
     const target = openClinicalPrintWindow();
     if (!target) { setError('Permite las ventanas emergentes para imprimir los estudios.'); return; }
+    const combinedText = (form?.studiesList ?? [])
+      .map((item, idx) => ((form?.studiesList.length ?? 0) > 1 ? `Orden de Estudio #${idx + 1}:\n${item.text.trim()}` : item.text.trim()))
+      .filter(Boolean)
+      .join('\n\n') || form?.studiesText || '';
     renderClinicalTextPrint(target, {
+      clinicName: user?.clinicName ?? 'Clínica',
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
       patientName: consultation.patientName,
       consultedAt: consultation.consultedAt,
       nextVisitAt,
       timezone,
       sectionTitle: 'Estudios clínicos',
-      content: renderedForm.studiesText
+      content: combinedText
+    });
+  }
+
+  function printIndividualReferral(index: number) {
+    const ref = form?.referralsList[index];
+    if (!ref) return;
+    const target = openClinicalPrintWindow();
+    if (!target) { setError('Permite las ventanas emergentes para imprimir la referencia.'); return; }
+    renderReferralPrint(target, {
+      clinicName: user?.clinicName ?? 'Clínica',
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
+      patientName: consultation.patientName,
+      consultedAt: consultation.consultedAt,
+      specialty: ref.specialty,
+      note: ref.note,
+      nextVisitAt,
+      timezone
+    });
+  }
+
+  function printReferral() {
+    const target = openClinicalPrintWindow();
+    if (!target) { setError('Permite las ventanas emergentes para imprimir la referencia.'); return; }
+    const referrals = form?.referralsList ?? [];
+    if (referrals.length === 1) {
+      renderReferralPrint(target, {
+        clinicName: user?.clinicName ?? 'Clínica',
+        professionalName: printDoctorName,
+        templateType: printTemplateType,
+        specialtiesMultiline: printSpecialties,
+        patientName: consultation.patientName,
+        consultedAt: consultation.consultedAt,
+        specialty: referrals[0].specialty,
+        note: referrals[0].note,
+        nextVisitAt,
+        timezone
+      });
+      return;
+    }
+    const combinedContent = referrals
+      .map((item, idx) => {
+        const spec = item.specialty.trim() ? `Especialidad / Médico al que se refiere: ${item.specialty.trim()}\n` : '';
+        const note = item.note.trim() || 'Sin motivo de referencia registrado.';
+        return `Referencia Médica #${idx + 1}:\n${spec}${note}`;
+      })
+      .filter(Boolean)
+      .join('\n\n') || form?.referralNote || '';
+    renderReferralPrint(target, {
+      clinicName: user?.clinicName ?? 'Clínica',
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
+      patientName: consultation.patientName,
+      consultedAt: consultation.consultedAt,
+      specialty: null,
+      note: combinedContent,
+      nextVisitAt,
+      timezone
     });
   }
 
   function printFullConsultation() {
-    const opened = printConsultation({ clinicName: user?.clinicName ?? 'Clínica', patientName: consultation.patientName, recordNumber: consultation.recordNumber, professionalName: consultation.professionalName, consultedAt: consultation.consultedAt, nextVisitAt, timezone, evolutionText: renderedForm.evolutionText, studiesText: renderedForm.studiesText, prescriptionText: renderedForm.prescriptionText });
+    const combinedStudies = (form?.studiesList ?? [])
+      .map((item, idx) => ((form?.studiesList.length ?? 0) > 1 ? `Orden de Estudio #${idx + 1}:\n${item.text.trim()}` : item.text.trim()))
+      .filter(Boolean)
+      .join('\n\n') || form?.studiesText || '';
+    const combinedPrescriptions = (form?.prescriptionsList ?? [])
+      .map((item, idx) => ((form?.prescriptionsList.length ?? 0) > 1 ? `Receta #${idx + 1}:\n${item.text.trim()}` : item.text.trim()))
+      .filter(Boolean)
+      .join('\n\n') || form?.prescriptionText || '';
+    const opened = printConsultation({
+      clinicName: user?.clinicName ?? 'Clínica',
+      patientName: consultation.patientName,
+      recordNumber: consultation.recordNumber,
+      professionalName: printDoctorName,
+      templateType: printTemplateType,
+      specialtiesMultiline: printSpecialties,
+      consultedAt: consultation.consultedAt,
+      nextVisitAt,
+      timezone,
+      evolutionText: renderedForm.evolutionText,
+      studiesText: combinedStudies,
+      prescriptionText: combinedPrescriptions,
+      referralSpecialty: renderedForm.referralSpecialty,
+      referralNote: renderedForm.referralNote,
+      referralsList: renderedForm.referralsList
+    });
     if (!opened) setError('Permite las ventanas emergentes para imprimir la consulta.');
   }
 
-  function openEmailDraft(kind: 'evolution' | 'prescription') {
+  function openEmailDraft(kind: 'evolution' | 'prescription', rxIndex?: number) {
     setEmailRecipient(consultation.patientEmail ?? '');
     setEmailError(null);
+    setEmailPrescriptionIndex(rxIndex !== undefined ? rxIndex : null);
     setEmailDialog(kind);
   }
 
@@ -498,17 +859,35 @@ export function ConsultationPage() {
       plan: currentForm.plan,
       notes: currentForm.notes,
       vitals: currentForm.vitals,
+      referralSpecialty: currentForm.referralSpecialty,
+      referralNote: currentForm.referralNote,
       nextVisitAt: nextVisitAt ? `${nextVisitAt}T12:00:00.000Z` : null
     };
+
+    let rxText = '';
+    let rxTitle = 'Receta de medicamentos';
+    if (emailDialog === 'prescription') {
+      if (emailPrescriptionIndex !== null && currentForm.prescriptionsList[emailPrescriptionIndex]) {
+        rxText = currentForm.prescriptionsList[emailPrescriptionIndex].text;
+        rxTitle = `Receta médica #${emailPrescriptionIndex + 1}`;
+      } else {
+        rxText = currentForm.prescriptionsList
+          .map((p, idx) => ((currentForm.prescriptionsList.length > 1 ? `Receta #${idx + 1}:\n${p.text.trim()}` : p.text.trim())))
+          .filter(Boolean)
+          .join('\n\n') || currentForm.prescriptionText;
+      }
+    }
+
     const subject = emailDialog === 'prescription'
-      ? `Receta médica · ${consultation.patientName}`
+      ? `${rxTitle} · ${consultation.patientName}`
       : `Nota médica · ${consultation.patientName}`;
     const body = emailDialog === 'prescription'
       ? buildPrescriptionEmailBody({
         clinicName: user?.clinicName ?? 'Clínica',
         consultation: emailConsultation,
         items: [],
-        legacyText: currentForm.prescriptionText,
+        legacyText: rxText,
+        prescriptionTitle: rxTitle,
         timezone
       })
       : buildEvolutionEmailBody({
@@ -532,8 +911,10 @@ export function ConsultationPage() {
           Volver al expediente
         </button>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={printEvolution} icon={<Printer className="h-4 w-4" />}>Imprimir evolución</Button>
           <Button variant="secondary" onClick={printPrescription} icon={<Printer className="h-4 w-4" />}>Imprimir receta</Button>
           <Button variant="secondary" onClick={printStudies} icon={<Printer className="h-4 w-4" />}>Imprimir estudios</Button>
+          <Button variant="secondary" onClick={printReferral} icon={<Printer className="h-4 w-4" />}>Imprimir referencia</Button>
           <Button variant="secondary" onClick={printFullConsultation} icon={<Printer className="h-4 w-4" />}>Imprimir consulta completa</Button>
           {!readOnly ? (
             isDirty ? (
@@ -618,38 +999,343 @@ export function ConsultationPage() {
         </div>
       </header>
 
-      <nav className={`${readOnly ? 'hidden ' : ''}no-print flex flex-wrap gap-2 rounded-2xl border border-line/70 bg-white p-2`} aria-label="Secciones de consulta">
-        {([['evolution', 'Evolución / Nota médica'], ['studies', 'Estudios clínicos'], ['prescription', 'Receta de medicamentos']] as const).map(([key, label]) => (
-          <button key={key} type="button" onClick={() => setActiveSection(key)} className={`rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${activeSection === key ? 'bg-teal-700 text-white' : 'text-ink/55 hover:bg-canvas'}`}>{label}</button>
+      <nav className="no-print flex flex-wrap gap-2 rounded-2xl border border-line/70 bg-white p-2" aria-label="Secciones de consulta">
+        {([
+          ['evolution', 'Evolución / Nota médica'],
+          ['studies', 'Estudios clínicos'],
+          ['prescription', 'Receta de medicamentos'],
+          ['referral', 'Referencia']
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveSection(key)}
+            className={`rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${
+              activeSection === key ? 'bg-teal-700 text-white shadow-sm' : 'text-ink/55 hover:bg-canvas'
+            }`}
+          >
+            {label}
+          </button>
         ))}
       </nav>
 
-      {readOnly ? (
-        <section className="clinical-sheet space-y-5">
-          {[['Evolución / Nota médica', renderedForm.evolutionText], ['Estudios clínicos', renderedForm.studiesText], ['Receta de medicamentos', renderedForm.prescriptionText]].map(([title, value]) => (
-            <article key={title} className="card p-5 sm:p-7"><h2 className="text-sm font-extrabold uppercase tracking-widest text-teal-800">{title}</h2><p className="mt-4 min-h-12 whitespace-pre-wrap text-sm leading-7 text-ink/80">{value || 'Sin información registrada.'}</p></article>
-          ))}
-        </section>
-      ) : null}
-
-      {!readOnly && activeSection === 'prescription' ? (
-        <section className="prescription-print card p-5 sm:p-6">
-          <div className="mb-5 flex items-start justify-between gap-3">
-            <div><p className="text-xs font-extrabold uppercase tracking-widest text-teal-700">Récipe médico</p><h2 className="mt-1 text-xl font-extrabold">{consultation.professionalName}</h2><p className="text-xs text-ink/55">{consultation.patientName} · {consultation.recordNumber}</p></div>
-            <div className="no-print flex gap-2"><Button variant="secondary" icon={<Mail className="h-4 w-4" />} onClick={() => openEmailDraft('prescription')}>Enviar receta por correo</Button><Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={printPrescription}>Imprimir receta</Button></div>
-          </div>
-          <p className="mb-4 text-xs text-ink/50">Fecha: {formatDate(consultation.consultedAt, timezone)}{consultation.specialtyId ? ` · Especialidad registrada` : ''}</p>
-          <Field label="Receta de medicamentos" hint="Medicamentos, dosis e indicaciones para el paciente."><Textarea value={renderedForm.prescriptionText} onChange={(event) => update('prescriptionText', event.target.value)} readOnly={readOnly} placeholder="Escribe aquí la receta completa…" className="min-h-72" maxLength={12000} /></Field>
-          {!readOnly ? <div className="no-print mt-4 flex justify-end"><Button icon={<Save className="h-4 w-4" />} loading={saveMutation.isPending} disabled={!isDirty} onClick={() => saveMutation.mutate()}>Guardar receta</Button></div> : null}          <div className="mt-12 grid grid-cols-2 gap-12 text-center text-xs"><div className="border-t border-ink/40 pt-2">Firma y sello del médico<br/>{consultation.professionalName}</div><div className="border-t border-ink/40 pt-2">Paciente<br/>{consultation.patientName}</div></div>
-        </section>
-      ) : null}
-
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
-        <div className={`space-y-5 ${readOnly || activeSection === 'prescription' ? 'hidden' : ''}`}>
-          {activeSection === 'evolution' ? <section className="card p-5 sm:p-6"><SectionHeading icon={<Stethoscope className="h-4 w-4" />} title="Evolución / Nota médica" description="Escribe libremente el detalle clínico y la evolución del paciente." /><Field label="Nota médica" required><Textarea value={renderedForm.evolutionText} onChange={(event) => update('evolutionText', event.target.value)} readOnly={readOnly} placeholder="Describe la atención y evolución clínica…" className="mt-4 min-h-80" maxLength={16000} /></Field></section> : null}
+        <div className="space-y-5">
+          {activeSection === 'evolution' ? (
+            <section className="card p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/60 pb-4">
+                <SectionHeading
+                  icon={<Stethoscope className="h-4 w-4" />}
+                  title="Evolución / Nota médica"
+                  description="Escribe libremente el detalle clínico y la evolución del paciente."
+                />
+                <Button className="no-print" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={printEvolution}>
+                  Imprimir evolución
+                </Button>
+              </div>
+              <Field label="Nota médica" required hint="Detalle de atención médica, anamnesis y exploración.">
+                <Textarea
+                  value={renderedForm.evolutionText}
+                  onChange={(event) => update('evolutionText', event.target.value)}
+                  readOnly={readOnly}
+                  placeholder="Describe la atención y evolución clínica…"
+                  className="mt-2 min-h-80"
+                  maxLength={16000}
+                />
+              </Field>
+              {!readOnly ? (
+                <div className="no-print flex justify-end">
+                  <Button
+                    icon={<Save className="h-4 w-4" />}
+                    loading={saveMutation.isPending}
+                    disabled={!isDirty}
+                    onClick={() => saveMutation.mutate()}
+                  >
+                    Guardar evolución
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
-          {activeSection === 'studies' ? <section className="card p-5 sm:p-6"><div className="mb-4 flex flex-wrap items-start justify-between gap-3"><SectionHeading icon={<Search className="h-4 w-4" />} title="Estudios clínicos" description="Escribe las órdenes de exámenes y estudios." /><Button className="no-print" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={printStudies}>Imprimir sólo estudios</Button></div><Field label="Órdenes de estudios"><Textarea value={renderedForm.studiesText} onChange={(event) => update('studiesText', event.target.value)} readOnly={readOnly} placeholder="Anota los exámenes y estudios solicitados…" className="mt-4 min-h-80" maxLength={12000} /></Field></section> : null}
+          {activeSection === 'studies' ? (
+            <section className="card p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/60 pb-4">
+                <SectionHeading
+                  icon={<Search className="h-4 w-4" />}
+                  title="Estudios clínicos"
+                  description="Gestiona órdenes independientes de exámenes de laboratorio e imagenología."
+                />
+                <Button className="no-print" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={printStudies}>
+                  Imprimir todos los estudios
+                </Button>
+              </div>
 
+              <div className="space-y-4">
+                {renderedForm.studiesList.map((study, index) => (
+                  <div key={study.id} className="rounded-2xl border border-line/80 bg-canvas/30 p-4 sm:p-5 transition hover:border-teal-300">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line/50 pb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-100 text-xs font-black text-teal-800">
+                          #{index + 1}
+                        </span>
+                        <h3 className="text-sm font-bold text-ink">
+                          Orden de Estudio #{index + 1}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Printer className="h-3.5 w-3.5" />}
+                          onClick={() => printIndividualStudy(index)}
+                        >
+                          Imprimir
+                        </Button>
+                        {!readOnly ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:opacity-40"
+                            icon={<Trash2 className="h-3.5 w-3.5" />}
+                            disabled={renderedForm.studiesList.length <= 1}
+                            onClick={() => removeStudyOrder(study.id)}
+                            title={renderedForm.studiesList.length <= 1 ? 'Debe haber al menos un estudio disponible' : 'Eliminar esta orden'}
+                          >
+                            Eliminar
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                    <Field label={`Detalle de orden #${index + 1}`} hint="Anota exámenes, indicaciones técnicas y región corporal solicitada.">
+                      <Textarea
+                        value={study.text}
+                        onChange={(event) => updateStudyOrder(study.id, event.target.value)}
+                        readOnly={readOnly}
+                        placeholder={`Anota aquí los estudios y exámenes solicitados para la orden #${index + 1}…`}
+                        className="min-h-36"
+                        maxLength={12000}
+                      />
+                    </Field>
+                  </div>
+                ))}
+              </div>
+
+              {!readOnly ? (
+                <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <Button
+                    variant="secondary"
+                    icon={<Plus className="h-4 w-4" />}
+                    onClick={addStudyOrder}
+                  >
+                    + Agregar otro estudio
+                  </Button>
+                  <Button
+                    icon={<Save className="h-4 w-4" />}
+                    loading={saveMutation.isPending}
+                    disabled={!isDirty}
+                    onClick={() => saveMutation.mutate()}
+                  >
+                    Guardar estudios
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {activeSection === 'prescription' ? (
+            <section className="card p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/60 pb-4">
+                <SectionHeading
+                  icon={<FileText className="h-4 w-4" />}
+                  title="Receta de medicamentos"
+                  description="Prescribe recetas farmacológicas independientes con formato e impresión institucional."
+                />
+                <Button className="no-print" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={printPrescription}>
+                  Imprimir todas las recetas
+                </Button>
+              </div>
+
+              <div className="space-y-4">
+                {renderedForm.prescriptionsList.map((prescription, index) => (
+                  <div key={prescription.id} className="rounded-2xl border border-line/80 bg-canvas/30 p-4 sm:p-5 transition hover:border-teal-300">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line/50 pb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-100 text-xs font-black text-teal-800">
+                          #{index + 1}
+                        </span>
+                        <h3 className="text-sm font-bold text-ink">
+                          Receta #{index + 1}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Mail className="h-3.5 w-3.5" />}
+                          onClick={() => openEmailDraft('prescription', index)}
+                        >
+                          Enviar por correo
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Printer className="h-3.5 w-3.5" />}
+                          onClick={() => printIndividualPrescription(index)}
+                        >
+                          Imprimir
+                        </Button>
+                        {!readOnly ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:opacity-40"
+                            icon={<Trash2 className="h-3.5 w-3.5" />}
+                            disabled={renderedForm.prescriptionsList.length <= 1}
+                            onClick={() => removePrescriptionOrder(prescription.id)}
+                            title={renderedForm.prescriptionsList.length <= 1 ? 'Debe haber al menos una receta disponible' : 'Eliminar esta receta'}
+                          >
+                            Eliminar
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                    <Field label={`Medicamentos e indicaciones (Receta #${index + 1})`} hint="Medicamentos, dosis, frecuencia, duración e instrucciones para el paciente.">
+                      <Textarea
+                        value={prescription.text}
+                        onChange={(event) => updatePrescriptionOrder(prescription.id, event.target.value)}
+                        readOnly={readOnly}
+                        placeholder={`Escribe aquí los medicamentos e indicaciones para la Receta #${index + 1}…`}
+                        className="min-h-48"
+                        maxLength={12000}
+                      />
+                    </Field>
+                  </div>
+                ))}
+              </div>
+
+              {!readOnly ? (
+                <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <Button
+                    variant="secondary"
+                    icon={<Plus className="h-4 w-4" />}
+                    onClick={addPrescriptionOrder}
+                  >
+                    + Agregar otra receta
+                  </Button>
+                  <Button
+                    icon={<Save className="h-4 w-4" />}
+                    loading={saveMutation.isPending}
+                    disabled={!isDirty}
+                    onClick={() => saveMutation.mutate()}
+                  >
+                    Guardar recetas
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {activeSection === 'referral' ? (
+            <section className="card p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/60 pb-4">
+                <SectionHeading
+                  icon={<Share2 className="h-4 w-4" />}
+                  title="Referencia médica"
+                  description="Interconsulta médica a especialista o centro de atención externa."
+                />
+                <Button className="no-print" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={printReferral}>
+                  {renderedForm.referralsList.length > 1 ? 'Imprimir todas las referencias' : 'Imprimir referencia'}
+                </Button>
+              </div>
+
+              <div className="space-y-4">
+                {renderedForm.referralsList.map((ref, index) => (
+                  <div key={ref.id} className="rounded-2xl border border-line/80 bg-canvas/30 p-4 sm:p-5 transition hover:border-teal-300">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line/50 pb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-100 text-xs font-black text-teal-800">
+                          #{index + 1}
+                        </span>
+                        <h3 className="text-sm font-bold text-ink">
+                          Referencia Médica #{index + 1}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Printer className="h-3.5 w-3.5" />}
+                          onClick={() => printIndividualReferral(index)}
+                        >
+                          Imprimir
+                        </Button>
+                        {!readOnly ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:opacity-40"
+                            icon={<Trash2 className="h-3.5 w-3.5" />}
+                            disabled={renderedForm.referralsList.length <= 1}
+                            onClick={() => removeReferralOrder(ref.id)}
+                            title={renderedForm.referralsList.length <= 1 ? 'Debe haber al menos una referencia disponible' : 'Eliminar esta referencia'}
+                          >
+                            Eliminar
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <Field
+                        label="Especialidad / Médico al que se refiere"
+                        hint="Opcional. Ej: Neurocirugía, Fisioterapia, Medicina Interna, Reumatología…"
+                      >
+                        <Input
+                          value={ref.specialty}
+                          onChange={(event) => updateReferralOrder(ref.id, 'specialty', event.target.value)}
+                          readOnly={readOnly}
+                          placeholder="Ej: Neurocirugía, Fisioterapia, Medicina Interna…"
+                        />
+                      </Field>
+                      <Field
+                        label="Resumen clínico, hallazgos y motivo de la referencia"
+                        hint="Detalla el diagnóstico, evolución, estudios pertinentes y motivo específico de la interconsulta."
+                      >
+                        <Textarea
+                          value={ref.note}
+                          onChange={(event) => updateReferralOrder(ref.id, 'note', event.target.value)}
+                          readOnly={readOnly}
+                          placeholder="Redacta el resumen clínico, hallazgos relevantes y motivo de la referencia o interconsulta…"
+                          className="min-h-56"
+                          maxLength={16000}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {!readOnly ? (
+                <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <Button
+                    variant="secondary"
+                    icon={<Plus className="h-4 w-4" />}
+                    onClick={addReferralOrder}
+                  >
+                    + Agregar otra referencia
+                  </Button>
+                  <Button
+                    icon={<Save className="h-4 w-4" />}
+                    loading={saveMutation.isPending}
+                    disabled={!isDirty}
+                    onClick={() => saveMutation.mutate()}
+                  >
+                    Guardar referencias
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
         </div>
 
         <aside className="no-print space-y-4 xl:sticky xl:top-24 xl:self-start">
@@ -772,7 +1458,17 @@ export function ConsultationPage() {
       <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Eliminar consulta" description="La consulta y su información clínica dejarán de aparecer en el historial del paciente." footer={<><Button variant="secondary" onClick={() => setDeleteOpen(false)}>Cancelar</Button><Button variant="danger" loading={deleteConsultation.isPending} onClick={() => deleteConsultation.mutate()}>Eliminar definitivamente</Button></>}>
         <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">¿Deseas eliminar esta consulta definitivamente?</p>
       </Modal>
-      <Modal open={emailDialog !== null} onClose={() => setEmailDialog(null)} title={emailDialog === 'prescription' ? 'Enviar receta por correo' : 'Enviar evolución por correo'} description="Revisa el destinatario y el contenido en tu aplicación de correo antes de enviarlo." footer={null}>
+      <Modal
+        open={emailDialog !== null}
+        onClose={() => setEmailDialog(null)}
+        title={
+          emailDialog === 'prescription'
+            ? (emailPrescriptionIndex !== null ? `Enviar Receta #${emailPrescriptionIndex + 1} por correo` : 'Enviar receta por correo')
+            : 'Enviar evolución por correo'
+        }
+        description="Revisa el destinatario y el contenido en tu aplicación de correo antes de enviarlo."
+        footer={null}
+      >
         <form className="space-y-4" onSubmit={sendEmailDraft}>
           <Field label="Destinatario" required><Input type="email" required value={emailRecipient} onChange={(event) => setEmailRecipient(event.target.value)} placeholder="correo@ejemplo.com" /></Field>
           <p className="text-xs text-ink/50">Se abrirá la aplicación de correo configurada en este dispositivo. La PWA no envía correos automáticamente.</p>

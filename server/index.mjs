@@ -5,9 +5,10 @@ import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import fastifyStatic from '@fastify/static';
 import { resolve } from 'node:path';
-import { closeDatabase } from './db.mjs';
+import { closeDatabase, one } from './db.mjs';
 import { HttpError } from './lib.mjs';
 import { authRoutes, SESSION_COOKIE } from './routes/auth.mjs';
+import { getFirebaseAdminAuth } from './firebase-admin.mjs';
 import { patientRoutes } from './routes/patients.mjs';
 import { agendaRoutes } from './routes/agenda.mjs';
 import { consultationRoutes } from './routes/consultations.mjs';
@@ -38,11 +39,45 @@ await app.register(cors, {
 app.decorate('authenticate', async (request, reply) => {
   try {
     await request.jwtVerify();
+    return;
   } catch {
-    return reply.code(401).send({
-      error: { code: 'unauthorized', message: 'Inicia sesión para continuar' }
-    });
+    // Continue to check Firebase ID token
   }
+
+  const authHeader = request.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const bearerToken = authHeader.slice(7).trim();
+    const adminAuth = getFirebaseAdminAuth();
+    if (adminAuth) {
+      try {
+        const decoded = await adminAuth.verifyIdToken(bearerToken);
+        const userRow = await one(
+          `select id, clinic_id, username, email, full_name, role
+           from public.users
+           where is_active
+             and (firebase_uid = $1 or lower(coalesce(email, '')) = lower($2))
+           limit 1`,
+          [decoded.uid, decoded.email || '']
+        );
+
+        request.user = {
+          sub: userRow?.id || decoded.uid,
+          clinicId: userRow?.clinic_id || null,
+          role: userRow?.role || 'medico',
+          name: userRow?.full_name || decoded.name || decoded.email || 'Usuario',
+          email: decoded.email || userRow?.email,
+          firebaseUid: decoded.uid
+        };
+        return;
+      } catch (fbError) {
+        request.log.warn({ msg: fbError.message }, 'Firebase token verification failed');
+      }
+    }
+  }
+
+  return reply.code(401).send({
+    error: { code: 'unauthorized', message: 'Inicia sesión para continuar' }
+  });
 });
 
 app.get('/api/health', async () => ({
@@ -124,7 +159,10 @@ app.setErrorHandler((error, request, reply) => {
 
   request.log.error({ err: error }, 'Unhandled API error');
   return reply.code(500).send({
-    error: { code: 'internal_error', message: 'Ocurrió un error inesperado' }
+    error: {
+      code: error.code || 'internal_error',
+      message: error.message || 'Ocurrió un error inesperado'
+    }
   });
 });
 

@@ -28,6 +28,11 @@ function mapConsultation(row) {
     evolutionText: row.evolution_text ?? null,
     studiesText: row.studies_text ?? null,
     prescriptionText: row.prescription_text ?? null,
+    referralSpecialty: row.referral_specialty ?? null,
+    referralNote: row.referral_note ?? null,
+    studiesList: Array.isArray(row.studies_list) ? row.studies_list : [],
+    prescriptionsList: Array.isArray(row.prescriptions_list) ? row.prescriptions_list : [],
+    referralsList: Array.isArray(row.referrals_list) ? row.referrals_list : [],
     diagnosisNotes: row.diagnosis_notes,
     treatmentPlan: row.treatment_plan,
     evolution: row.evolution,
@@ -212,8 +217,8 @@ export async function consultationRoutes(app) {
         const inserted = await client.query(
           `insert into public.consultations (
              clinic_id, patient_id, professional_id, appointment_id, specialty_id,
-             consultation_type, consulted_at, reason, status, source, created_by
-           ) values ($1, $2, $3, $4, $5, $6, $7, $8, 'borrador', 'web', $9)
+             consultation_type, consulted_at, reason, status, source, created_by, doctor_id
+           ) values ($1, $2, $3, $4, $5, $6, $7, $8, 'borrador', 'web', $9, $10)
            returning *`,
           [
             request.user.clinicId,
@@ -224,7 +229,8 @@ export async function consultationRoutes(app) {
             consultationType,
             consultedAt,
             text(body.reason, 500),
-            request.user.sub
+            request.user.sub,
+            request.user.firebaseUid || request.user.sub
           ]
         );
         await audit(client, request, 'create', 'consultation', inserted.rows[0].id, null, {
@@ -270,6 +276,8 @@ export async function consultationRoutes(app) {
         ['evolutionText', 'evolution_text', 16000],
         ['studiesText', 'studies_text', 12000],
         ['prescriptionText', 'prescription_text', 12000],
+        ['referralSpecialty', 'referral_specialty', 500],
+        ['referralNote', 'referral_note', 16000],
         ['diagnosisNotes', 'diagnosis_notes', 4000],
         ['treatmentPlan', 'treatment_plan', 6000],
         ['evolution', 'evolution', 6000],
@@ -280,6 +288,9 @@ export async function consultationRoutes(app) {
         if (body[key] !== undefined) add(column, body[key] === '' ? '' : text(body[key], max));
       }
       if (body.vitals !== undefined) add('vitals', jsonObject(body.vitals));
+      if (body.studiesList !== undefined) add('studies_list', JSON.stringify(body.studiesList));
+      if (body.prescriptionsList !== undefined) add('prescriptions_list', JSON.stringify(body.prescriptionsList));
+      if (body.referralsList !== undefined) add('referrals_list', JSON.stringify(body.referralsList));
       if (body.nextVisitAt !== undefined) {
         add('next_visit_at', body.nextVisitAt ? isoDate(body.nextVisitAt, 'próxima visita') : null);
       }
@@ -407,7 +418,9 @@ export async function consultationRoutes(app) {
                next_visit_at = $4, reason = $5, current_illness = $6, physical_exam = $7,
                functional_exam = $8, studies = $9, evolution_text = $10, studies_text = $11,
                prescription_text = $12, diagnosis_notes = $13, treatment_plan = $14,
-               evolution = $15, plan = $16, notes = $17, vitals = $18, updated_at = now()
+               evolution = $15, plan = $16, notes = $17, vitals = $18,
+               referral_specialty = $19, referral_note = $20,
+               studies_list = $21, prescriptions_list = $22, referrals_list = $23, updated_at = now()
            where id = $1 and clinic_id = $2
            returning *`,
           [
@@ -428,7 +441,12 @@ export async function consultationRoutes(app) {
             input.evolution ?? consultation.evolution,
             input.plan ?? consultation.plan,
             input.notes ?? consultation.notes,
-            input.vitals ?? consultation.vitals
+            input.vitals ?? consultation.vitals,
+            input.referralSpecialty ?? consultation.referral_specialty,
+            input.referralNote ?? consultation.referral_note,
+            JSON.stringify(input.studiesList ?? consultation.studies_list ?? []),
+            JSON.stringify(input.prescriptionsList ?? consultation.prescriptions_list ?? []),
+            JSON.stringify(input.referralsList ?? consultation.referrals_list ?? [])
           ]
         );
 

@@ -95,6 +95,12 @@ It has the same format as `User_Key`, but is only used as mutation return value.
 """
 scalar User_KeyOutput
 """
+✨ `UserProfile_KeyOutput` returns the primary key fields of table type `UserProfile`.
+
+It has the same format as `UserProfile_Key`, but is only used as mutation return value.
+"""
+scalar UserProfile_KeyOutput
+"""
 ✨ Generated data input type for table 'Appointment'. It includes all necessary fields for creating or upserting rows into table.
 """
 input Appointment_Data {
@@ -194,6 +200,14 @@ input Appointment_Data {
   ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `Appointment`.`createdAt` of type `Timestamp!`)
   """
   createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `Appointment`.`doctorId` of type `String`
+  """
+  doctorId: String
+  """
+  ✨ `_expr` server value variant of `doctorId` (✨ Generated from Field `Appointment`.`doctorId` of type `String`)
+  """
+  doctorId_expr: String_Expr @fdc_forbiddenInVariables
   """
   ✨ Generated from Field `Appointment`.`durationMinutes` of type `Int!`
   """
@@ -388,6 +402,10 @@ input Appointment_Filter {
   """
   createdAt: Timestamp_Filter
   """
+  ✨ Generated from Field `Appointment`.`doctorId` of type `String`
+  """
+  doctorId: String_Filter
+  """
   ✨ Generated from Field `Appointment`.`durationMinutes` of type `Int!`
   """
   durationMinutes: Int_Filter
@@ -485,6 +503,10 @@ input Appointment_Having {
   ✨ Generated from Field `Appointment`.`createdById_count` of type `Int!`
   """
   createdById_count: Int_Filter
+  """
+  ✨ Generated from Field `Appointment`.`doctorId_count` of type `Int!`
+  """
+  doctorId_count: Int_Filter
   """
   ✨ Generated from Field `Appointment`.`durationMinutes_count` of type `Int!`
   """
@@ -693,6 +715,10 @@ input Appointment_Order {
   """
   createdAt: OrderDirection
   """
+  ✨ Generated from Field `Appointment`.`doctorId` of type `String`
+  """
+  doctorId: OrderDirection
+  """
   ✨ Generated from Field `Appointment`.`durationMinutes` of type `Int!`
   """
   durationMinutes: OrderDirection
@@ -752,6 +778,10 @@ input Appointment_Order {
   ✨ Generated from Field `Appointment`.`createdById_count` of type `Int!`
   """
   createdById_count: OrderDirection
+  """
+  ✨ Generated from Field `Appointment`.`doctorId_count` of type `Int!`
+  """
+  doctorId_count: OrderDirection
   """
   ✨ Generated from Field `Appointment`.`durationMinutes_count` of type `Int!`
   """
@@ -1404,6 +1434,10 @@ input Clinic_Data {
   ✨ Generated from Field `Clinic`.`users_on_clinic` of type `[User!]!`
   """
   users_on_clinic: [User_Data!]
+  """
+  ✨ Generated from Field `Clinic`.`userProfiles_on_clinic` of type `[UserProfile!]!`
+  """
+  userProfiles_on_clinic: [UserProfile_Data!]
 }
 """
 ✨ Generated filter input type for table 'Clinic'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
@@ -1533,6 +1567,10 @@ input Clinic_Filter {
   ✨ Generated from Field `Clinic`.`users_on_clinic` of type `[User!]!`
   """
   users_on_clinic: User_ListFilter
+  """
+  ✨ Generated from Field `Clinic`.`userProfiles_on_clinic` of type `[UserProfile!]!`
+  """
+  userProfiles_on_clinic: UserProfile_ListFilter
 }
 """
 ✨ Generated first-row input type for table 'Clinic'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
@@ -2016,6 +2054,14 @@ input Consultation_Data {
   """
   diagnosisNotes_expr: String_Expr @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Consultation`.`doctorId` of type `String`
+  """
+  doctorId: String
+  """
+  ✨ `_expr` server value variant of `doctorId` (✨ Generated from Field `Consultation`.`doctorId` of type `String`)
+  """
+  doctorId_expr: String_Expr @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Consultation`.`evolution` of type `String`
   """
   evolution: String
@@ -2104,6 +2150,14 @@ input Consultation_Data {
   """
   prescriptionText_expr: String_Expr @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList` of type `Any`
+  """
+  prescriptionsList: Any
+  """
+  ✨ `_expr` server value variant of `prescriptionsList` (✨ Generated from Field `Consultation`.`prescriptionsList` of type `Any`)
+  """
+  prescriptionsList_expr: Any_Expr @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Consultation`.`reason` of type `String`
   """
   reason: String
@@ -2111,6 +2165,30 @@ input Consultation_Data {
   ✨ `_expr` server value variant of `reason` (✨ Generated from Field `Consultation`.`reason` of type `String`)
   """
   reason_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `Consultation`.`referralNote` of type `String`
+  """
+  referralNote: String
+  """
+  ✨ `_expr` server value variant of `referralNote` (✨ Generated from Field `Consultation`.`referralNote` of type `String`)
+  """
+  referralNote_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `Consultation`.`referralSpecialty` of type `String`
+  """
+  referralSpecialty: String
+  """
+  ✨ `_expr` server value variant of `referralSpecialty` (✨ Generated from Field `Consultation`.`referralSpecialty` of type `String`)
+  """
+  referralSpecialty_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `Consultation`.`referralsList` of type `Any`
+  """
+  referralsList: Any
+  """
+  ✨ `_expr` server value variant of `referralsList` (✨ Generated from Field `Consultation`.`referralsList` of type `Any`)
+  """
+  referralsList_expr: Any_Expr @fdc_forbiddenInVariables
   """
   ✨ Generated from Field `Consultation`.`signedAt` of type `Timestamp`
   """
@@ -2151,6 +2229,14 @@ input Consultation_Data {
   ✨ `_expr` server value variant of `studies` (✨ Generated from Field `Consultation`.`studies` of type `String`)
   """
   studies_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `Consultation`.`studiesList` of type `Any`
+  """
+  studiesList: Any
+  """
+  ✨ `_expr` server value variant of `studiesList` (✨ Generated from Field `Consultation`.`studiesList` of type `Any`)
+  """
+  studiesList_expr: Any_Expr @fdc_forbiddenInVariables
   """
   ✨ Generated from Field `Consultation`.`studiesText` of type `String`
   """
@@ -2309,6 +2395,10 @@ input Consultation_Filter {
   """
   diagnosisNotes: String_Filter
   """
+  ✨ Generated from Field `Consultation`.`doctorId` of type `String`
+  """
+  doctorId: String_Filter
+  """
   ✨ Generated from Field `Consultation`.`evolution` of type `String`
   """
   evolution: String_Filter
@@ -2349,9 +2439,25 @@ input Consultation_Filter {
   """
   prescriptionText: String_Filter
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList` of type `Any`
+  """
+  prescriptionsList: Any_Filter
+  """
   ✨ Generated from Field `Consultation`.`reason` of type `String`
   """
   reason: String_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralNote` of type `String`
+  """
+  referralNote: String_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralSpecialty` of type `String`
+  """
+  referralSpecialty: String_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralsList` of type `Any`
+  """
+  referralsList: Any_Filter
   """
   ✨ Generated from Field `Consultation`.`signedAt` of type `Timestamp`
   """
@@ -2368,6 +2474,10 @@ input Consultation_Filter {
   ✨ Generated from Field `Consultation`.`studies` of type `String`
   """
   studies: String_Filter
+  """
+  ✨ Generated from Field `Consultation`.`studiesList` of type `Any`
+  """
+  studiesList: Any_Filter
   """
   ✨ Generated from Field `Consultation`.`studiesText` of type `String`
   """
@@ -2475,6 +2585,10 @@ input Consultation_Having {
   """
   diagnosisNotes_count: Int_Filter
   """
+  ✨ Generated from Field `Consultation`.`doctorId_count` of type `Int!`
+  """
+  doctorId_count: Int_Filter
+  """
   ✨ Generated from Field `Consultation`.`evolutionText_count` of type `Int!`
   """
   evolutionText_count: Int_Filter
@@ -2523,6 +2637,10 @@ input Consultation_Having {
   """
   prescriptionText_count: Int_Filter
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList_count` of type `Int!`
+  """
+  prescriptionsList_count: Int_Filter
+  """
   ✨ Generated from Field `Consultation`.`professionalId_count` of type `Int!`
   """
   professionalId_count: Int_Filter
@@ -2530,6 +2648,18 @@ input Consultation_Having {
   ✨ Generated from Field `Consultation`.`reason_count` of type `Int!`
   """
   reason_count: Int_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralNote_count` of type `Int!`
+  """
+  referralNote_count: Int_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralSpecialty_count` of type `Int!`
+  """
+  referralSpecialty_count: Int_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralsList_count` of type `Int!`
+  """
+  referralsList_count: Int_Filter
   """
   ✨ Generated from Field `Consultation`.`signedAt_count` of type `Int!`
   """
@@ -2550,6 +2680,10 @@ input Consultation_Having {
   ✨ Generated from Field `Consultation`.`status_count` of type `Int!`
   """
   status_count: Int_Filter
+  """
+  ✨ Generated from Field `Consultation`.`studiesList_count` of type `Int!`
+  """
+  studiesList_count: Int_Filter
   """
   ✨ Generated from Field `Consultation`.`studiesText_count` of type `Int!`
   """
@@ -2591,9 +2725,21 @@ input Consultation_Having {
   """
   nextVisitAt_min: Timestamp_Filter
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList_min` of type `Any`
+  """
+  prescriptionsList_min: Any_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralsList_min` of type `Any`
+  """
+  referralsList_min: Any_Filter
+  """
   ✨ Generated from Field `Consultation`.`signedAt_min` of type `Timestamp`
   """
   signedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `Consultation`.`studiesList_min` of type `Any`
+  """
+  studiesList_min: Any_Filter
   """
   ✨ Generated from Field `Consultation`.`updatedAt_min` of type `Timestamp`
   """
@@ -2623,9 +2769,21 @@ input Consultation_Having {
   """
   nextVisitAt_max: Timestamp_Filter
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList_max` of type `Any`
+  """
+  prescriptionsList_max: Any_Filter
+  """
+  ✨ Generated from Field `Consultation`.`referralsList_max` of type `Any`
+  """
+  referralsList_max: Any_Filter
+  """
   ✨ Generated from Field `Consultation`.`signedAt_max` of type `Timestamp`
   """
   signedAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `Consultation`.`studiesList_max` of type `Any`
+  """
+  studiesList_max: Any_Filter
   """
   ✨ Generated from Field `Consultation`.`updatedAt_max` of type `Timestamp`
   """
@@ -2750,6 +2908,10 @@ input Consultation_Order {
   """
   diagnosisNotes: OrderDirection
   """
+  ✨ Generated from Field `Consultation`.`doctorId` of type `String`
+  """
+  doctorId: OrderDirection
+  """
   ✨ Generated from Field `Consultation`.`evolution` of type `String`
   """
   evolution: OrderDirection
@@ -2790,9 +2952,25 @@ input Consultation_Order {
   """
   prescriptionText: OrderDirection
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList` of type `Any`
+  """
+  prescriptionsList: OrderDirection
+  """
   ✨ Generated from Field `Consultation`.`reason` of type `String`
   """
   reason: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralNote` of type `String`
+  """
+  referralNote: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralSpecialty` of type `String`
+  """
+  referralSpecialty: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralsList` of type `Any`
+  """
+  referralsList: OrderDirection
   """
   ✨ Generated from Field `Consultation`.`signedAt` of type `Timestamp`
   """
@@ -2809,6 +2987,10 @@ input Consultation_Order {
   ✨ Generated from Field `Consultation`.`studies` of type `String`
   """
   studies: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`studiesList` of type `Any`
+  """
+  studiesList: OrderDirection
   """
   ✨ Generated from Field `Consultation`.`studiesText` of type `String`
   """
@@ -2866,6 +3048,10 @@ input Consultation_Order {
   """
   diagnosisNotes_count: OrderDirection
   """
+  ✨ Generated from Field `Consultation`.`doctorId_count` of type `Int!`
+  """
+  doctorId_count: OrderDirection
+  """
   ✨ Generated from Field `Consultation`.`evolutionText_count` of type `Int!`
   """
   evolutionText_count: OrderDirection
@@ -2914,6 +3100,10 @@ input Consultation_Order {
   """
   prescriptionText_count: OrderDirection
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList_count` of type `Int!`
+  """
+  prescriptionsList_count: OrderDirection
+  """
   ✨ Generated from Field `Consultation`.`professionalId_count` of type `Int!`
   """
   professionalId_count: OrderDirection
@@ -2921,6 +3111,18 @@ input Consultation_Order {
   ✨ Generated from Field `Consultation`.`reason_count` of type `Int!`
   """
   reason_count: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralNote_count` of type `Int!`
+  """
+  referralNote_count: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralSpecialty_count` of type `Int!`
+  """
+  referralSpecialty_count: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralsList_count` of type `Int!`
+  """
+  referralsList_count: OrderDirection
   """
   ✨ Generated from Field `Consultation`.`signedAt_count` of type `Int!`
   """
@@ -2941,6 +3143,10 @@ input Consultation_Order {
   ✨ Generated from Field `Consultation`.`status_count` of type `Int!`
   """
   status_count: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`studiesList_count` of type `Int!`
+  """
+  studiesList_count: OrderDirection
   """
   ✨ Generated from Field `Consultation`.`studiesText_count` of type `Int!`
   """
@@ -2982,9 +3188,21 @@ input Consultation_Order {
   """
   nextVisitAt_min: OrderDirection
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList_min` of type `Any`
+  """
+  prescriptionsList_min: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralsList_min` of type `Any`
+  """
+  referralsList_min: OrderDirection
+  """
   ✨ Generated from Field `Consultation`.`signedAt_min` of type `Timestamp`
   """
   signedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`studiesList_min` of type `Any`
+  """
+  studiesList_min: OrderDirection
   """
   ✨ Generated from Field `Consultation`.`updatedAt_min` of type `Timestamp`
   """
@@ -3014,9 +3232,21 @@ input Consultation_Order {
   """
   nextVisitAt_max: OrderDirection
   """
+  ✨ Generated from Field `Consultation`.`prescriptionsList_max` of type `Any`
+  """
+  prescriptionsList_max: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`referralsList_max` of type `Any`
+  """
+  referralsList_max: OrderDirection
+  """
   ✨ Generated from Field `Consultation`.`signedAt_max` of type `Timestamp`
   """
   signedAt_max: OrderDirection
+  """
+  ✨ Generated from Field `Consultation`.`studiesList_max` of type `Any`
+  """
+  studiesList_max: OrderDirection
   """
   ✨ Generated from Field `Consultation`.`updatedAt_max` of type `Timestamp`
   """
@@ -4484,6 +4714,14 @@ input Patient_Data {
   """
   deletedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Patient`.`doctorId` of type `String`
+  """
+  doctorId: String
+  """
+  ✨ `_expr` server value variant of `doctorId` (✨ Generated from Field `Patient`.`doctorId` of type `String`)
+  """
+  doctorId_expr: String_Expr @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Patient`.`documentNumber` of type `String`
   """
   documentNumber: String
@@ -4845,6 +5083,10 @@ input Patient_Filter {
   """
   deletedAt: Timestamp_Filter
   """
+  ✨ Generated from Field `Patient`.`doctorId` of type `String`
+  """
+  doctorId: String_Filter
+  """
   ✨ Generated from Field `Patient`.`documentNumber` of type `String`
   """
   documentNumber: String_Filter
@@ -5090,6 +5332,10 @@ input Patient_Having {
   ✨ Generated from Field `Patient`.`deletedAt_count` of type `Int!`
   """
   deletedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `Patient`.`doctorId_count` of type `Int!`
+  """
+  doctorId_count: Int_Filter
   """
   ✨ Generated from Field `Patient`.`documentNumber_count` of type `Int!`
   """
@@ -5382,6 +5628,10 @@ input Patient_Order {
   """
   deletedAt: OrderDirection
   """
+  ✨ Generated from Field `Patient`.`doctorId` of type `String`
+  """
+  doctorId: OrderDirection
+  """
   ✨ Generated from Field `Patient`.`documentNumber` of type `String`
   """
   documentNumber: OrderDirection
@@ -5565,6 +5815,10 @@ input Patient_Order {
   ✨ Generated from Field `Patient`.`deletedAt_count` of type `Int!`
   """
   deletedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `Patient`.`doctorId_count` of type `Int!`
+  """
+  doctorId_count: OrderDirection
   """
   ✨ Generated from Field `Patient`.`documentNumber_count` of type `Int!`
   """
@@ -9691,6 +9945,10 @@ input User_Data {
   ✨ Generated from Field `User`.`professional_on_user` of type `Professional`
   """
   professional_on_user: Professional_Data
+  """
+  ✨ Generated from Field `User`.`userProfile_on_user` of type `UserProfile`
+  """
+  userProfile_on_user: UserProfile_Data
 }
 """
 ✨ Generated filter input type for table 'User'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
@@ -9792,6 +10050,10 @@ input User_Filter {
   ✨ Generated from Field `User`.`professional_on_user` of type `Professional`
   """
   professional_on_user: Professional_Filter
+  """
+  ✨ Generated from Field `User`.`userProfile_on_user` of type `UserProfile`
+  """
+  userProfile_on_user: UserProfile_Filter
 }
 """
 ✨ Generated first-row input type for table 'User'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
@@ -10087,6 +10349,389 @@ input User_Order {
   permissions_max: OrderDirection
   """
   ✨ Generated from Field `User`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'UserProfile'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input UserProfile_Data {
+  """
+  ✨ Generated from Field `UserProfile`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `UserProfile`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`clinicId` of type `UUID!`
+  """
+  clinicId: UUID
+  """
+  ✨ `_expr` server value variant of `clinicId` (✨ Generated from Field `UserProfile`.`clinicId` of type `UUID!`)
+  """
+  clinicId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`userId` of type `UUID`
+  """
+  userId: UUID
+  """
+  ✨ `_expr` server value variant of `userId` (✨ Generated from Field `UserProfile`.`userId` of type `UUID`)
+  """
+  userId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`clinic` of type `Clinic!`
+  """
+  clinic: Clinic_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`user` of type `User`
+  """
+  user: User_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `UserProfile`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `UserProfile`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `UserProfile`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`firebaseUid` of type `String`
+  """
+  firebaseUid: String
+  """
+  ✨ `_expr` server value variant of `firebaseUid` (✨ Generated from Field `UserProfile`.`firebaseUid` of type `String`)
+  """
+  firebaseUid_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`fullName` of type `String!`
+  """
+  fullName: String
+  """
+  ✨ `_expr` server value variant of `fullName` (✨ Generated from Field `UserProfile`.`fullName` of type `String!`)
+  """
+  fullName_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`specialties` of type `String!`
+  """
+  specialties: String
+  """
+  ✨ `_expr` server value variant of `specialties` (✨ Generated from Field `UserProfile`.`specialties` of type `String!`)
+  """
+  specialties_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`templateType` of type `String!`
+  """
+  templateType: String
+  """
+  ✨ `_expr` server value variant of `templateType` (✨ Generated from Field `UserProfile`.`templateType` of type `String!`)
+  """
+  templateType_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt` of type `Timestamp!`
+  """
+  updatedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `updatedAt` (✨ Generated from Field `UserProfile`.`updatedAt` of type `Timestamp!`)
+  """
+  updatedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `updatedAt` (✨ Generated from Field `UserProfile`.`updatedAt` of type `Timestamp!`)
+  """
+  updatedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `updatedAt` (✨ Generated from Field `UserProfile`.`updatedAt` of type `Timestamp!`)
+  """
+  updatedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'UserProfile'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input UserProfile_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [UserProfile_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: UserProfile_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [UserProfile_Filter!]
+  """
+  ✨ Generated from Field `UserProfile`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`clinicId` of type `UUID!`
+  """
+  clinicId: UUID_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`userId` of type `UUID`
+  """
+  userId: UUID_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`clinic` of type `Clinic!`
+  """
+  clinic: Clinic_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`user` of type `User`
+  """
+  user: User_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`firebaseUid` of type `String`
+  """
+  firebaseUid: String_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`fullName` of type `String!`
+  """
+  fullName: String_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`specialties` of type `String!`
+  """
+  specialties: String_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`templateType` of type `String!`
+  """
+  templateType: String_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt` of type `Timestamp!`
+  """
+  updatedAt: Timestamp_Filter
+}
+"""
+✨ Generated first-row input type for table 'UserProfile'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input UserProfile_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [UserProfile_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: UserProfile_Filter
+}
+"""
+✨ Generated having input type for table 'UserProfile'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input UserProfile_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [UserProfile_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: UserProfile_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [UserProfile_Having!]
+  """
+  ✨ Generated from Field `UserProfile`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`clinicId_count` of type `Int!`
+  """
+  clinicId_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`firebaseUid_count` of type `Int!`
+  """
+  firebaseUid_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`fullName_count` of type `Int!`
+  """
+  fullName_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`specialties_count` of type `Int!`
+  """
+  specialties_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`templateType_count` of type `Int!`
+  """
+  templateType_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`userId_count` of type `Int!`
+  """
+  userId_count: Int_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: Timestamp_Filter
+}
+"""
+✨ Generated key input type for table 'UserProfile'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input UserProfile_Key {
+  """
+  ✨ Generated from Field `UserProfile`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `UserProfile`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'UserProfile'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input UserProfile_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: UserProfile_Filter
+}
+"""
+✨ Generated order input type for table 'UserProfile'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input UserProfile_Order {
+  """
+  ✨ Generated from Field `UserProfile`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`clinicId` of type `UUID!`
+  """
+  clinicId: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`userId` of type `UUID`
+  """
+  userId: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`clinic` of type `Clinic!`
+  """
+  clinic: Clinic_Order
+  """
+  ✨ Generated from Field `UserProfile`.`user` of type `User`
+  """
+  user: User_Order
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`firebaseUid` of type `String`
+  """
+  firebaseUid: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`fullName` of type `String!`
+  """
+  fullName: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`specialties` of type `String!`
+  """
+  specialties: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`templateType` of type `String!`
+  """
+  templateType: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt` of type `Timestamp!`
+  """
+  updatedAt: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`clinicId_count` of type `Int!`
+  """
+  clinicId_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`firebaseUid_count` of type `Int!`
+  """
+  firebaseUid_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`fullName_count` of type `Int!`
+  """
+  fullName_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`specialties_count` of type `Int!`
+  """
+  specialties_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`templateType_count` of type `Int!`
+  """
+  templateType_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`userId_count` of type `Int!`
+  """
+  userId_count: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: OrderDirection
+  """
+  ✨ Generated from Field `UserProfile`.`updatedAt_max` of type `Timestamp`
   """
   updatedAt_max: OrderDirection
 }

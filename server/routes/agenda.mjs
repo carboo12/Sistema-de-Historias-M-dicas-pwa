@@ -162,8 +162,8 @@ export async function agendaRoutes(app) {
           const inserted = await client.query(
             `insert into public.appointments (
                clinic_id, patient_id, professional_id, specialty_id, office_id,
-               starts_at, ends_at, duration_minutes, reason, status, notes, source, created_by
-             ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'programada', $10, 'web', $11)
+               starts_at, ends_at, duration_minutes, reason, status, notes, source, created_by, doctor_id
+             ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'programada', $10, 'web', $11, $12)
              returning *`,
             [
               request.user.clinicId,
@@ -176,7 +176,8 @@ export async function agendaRoutes(app) {
               durationMinutes,
               text(body.reason, 500),
               text(body.notes, 2000),
-              request.user.sub
+              request.user.sub,
+              request.user.firebaseUid || request.user.sub
             ]
           );
           await audit(client, request, 'create', 'appointment', inserted.rows[0].id, null, {

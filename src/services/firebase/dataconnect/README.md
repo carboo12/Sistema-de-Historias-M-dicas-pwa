@@ -21,12 +21,13 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListPatientStudies*](#listpatientstudies)
   - [*GetCatalogs*](#getcatalogs)
   - [*ClinicReports*](#clinicreports)
+  - [*ListDoctors*](#listdoctors)
 - [**Mutations**](#mutations)
   - [*LinkCurrentUser*](#linkcurrentuser)
   - [*CreatePatient*](#createpatient)
   - [*UpdatePatient*](#updatepatient)
   - [*UpdatePatientWithClinicContext*](#updatepatientwithcliniccontext)
-  - [*DeletePatient*](#deletepatient)
+  - [*DeletePatientWithClinicContext*](#deletepatientwithcliniccontext)
   - [*CreateAppointment*](#createappointment)
   - [*UpdateAppointmentStatus*](#updateappointmentstatus)
   - [*UpdateAppointment*](#updateappointment)
@@ -39,6 +40,8 @@ This README will guide you through the process of using the generated JavaScript
   - [*DeleteConsultationWithClinicContext*](#deleteconsultationwithcliniccontext)
   - [*SignConsultation*](#signconsultation)
   - [*CreatePatientStudy*](#createpatientstudy)
+  - [*CreateDoctor*](#createdoctor)
+  - [*UpdateDoctorProfile*](#updatedoctorprofile)
 
 # Accessing the connector
 A connector is a collection of Queries and Mutations. One SDK is generated for each connector - this SDK is generated for the connector `historias`. You can find more information about connectors in the [Data Connect documentation](https://firebase.google.com/docs/data-connect#how-does).
@@ -143,6 +146,12 @@ export interface GetSessionData {
       fullName: string;
       licenseNumber?: string | null;
     } & Professional_Key;
+    userProfile_on_user?: {
+      id: UUIDString;
+      fullName: string;
+      specialties: string;
+      templateType: string;
+    } & UserProfile_Key;
   } & User_Key)[];
 }
 ```
@@ -1390,6 +1399,11 @@ export interface GetConsultationData {
     evolutionText?: string | null;
     studiesText?: string | null;
     prescriptionText?: string | null;
+    referralSpecialty?: string | null;
+    referralNote?: string | null;
+    studiesList?: unknown | null;
+    prescriptionsList?: unknown | null;
+    referralsList?: unknown | null;
     diagnosisNotes?: string | null;
     treatmentPlan?: string | null;
     evolution?: string | null;
@@ -1873,6 +1887,112 @@ executeQuery(ref).then((response) => {
   const data = response.data;
   console.log(data.consultations);
   console.log(data.patients);
+});
+```
+
+## ListDoctors
+You can execute the `ListDoctors` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect/index.d.ts](./index.d.ts):
+```typescript
+listDoctors(options?: ExecuteQueryOptions): QueryPromise<ListDoctorsData, undefined>;
+
+interface ListDoctorsRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<ListDoctorsData, undefined>;
+}
+export const listDoctorsRef: ListDoctorsRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+listDoctors(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListDoctorsData, undefined>;
+
+interface ListDoctorsRef {
+  ...
+  (dc: DataConnect): QueryRef<ListDoctorsData, undefined>;
+}
+export const listDoctorsRef: ListDoctorsRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the listDoctorsRef:
+```typescript
+const name = listDoctorsRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `ListDoctors` query has no variables.
+### Return Type
+Recall that executing the `ListDoctors` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `ListDoctorsData`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface ListDoctorsData {
+  userProfiles: ({
+    id: UUIDString;
+    userId?: UUIDString | null;
+    firebaseUid?: string | null;
+    fullName: string;
+    specialties: string;
+    templateType: string;
+    createdAt: TimestampString;
+    user?: {
+      id: UUIDString;
+      email?: string | null;
+      username: string;
+      role: string;
+      isActive: boolean;
+    } & User_Key;
+  } & UserProfile_Key)[];
+}
+```
+### Using `ListDoctors`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, listDoctors } from '@historias/dataconnect';
+
+
+// Call the `listDoctors()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await listDoctors();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await listDoctors(dataConnect);
+
+console.log(data.userProfiles);
+
+// Or, you can use the `Promise` API.
+listDoctors().then((response) => {
+  const data = response.data;
+  console.log(data.userProfiles);
+});
+```
+
+### Using `ListDoctors`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, listDoctorsRef } from '@historias/dataconnect';
+
+
+// Call the `listDoctorsRef()` function to get a reference to the query.
+const ref = listDoctorsRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = listDoctorsRef(dataConnect);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.userProfiles);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.userProfiles);
 });
 ```
 
@@ -2580,111 +2700,119 @@ executeMutation(ref).then((response) => {
 });
 ```
 
-## DeletePatient
-You can execute the `DeletePatient` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect/index.d.ts](./index.d.ts):
+## DeletePatientWithClinicContext
+You can execute the `DeletePatientWithClinicContext` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect/index.d.ts](./index.d.ts):
 ```typescript
-deletePatient(vars: DeletePatientVariables): MutationPromise<DeletePatientData, DeletePatientVariables>;
+deletePatientWithClinicContext(vars: DeletePatientWithClinicContextVariables): MutationPromise<DeletePatientWithClinicContextData, DeletePatientWithClinicContextVariables>;
 
-interface DeletePatientRef {
+interface DeletePatientWithClinicContextRef {
   ...
   /* Allow users to create refs without passing in DataConnect */
-  (vars: DeletePatientVariables): MutationRef<DeletePatientData, DeletePatientVariables>;
+  (vars: DeletePatientWithClinicContextVariables): MutationRef<DeletePatientWithClinicContextData, DeletePatientWithClinicContextVariables>;
 }
-export const deletePatientRef: DeletePatientRef;
+export const deletePatientWithClinicContextRef: DeletePatientWithClinicContextRef;
 ```
 You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
 ```typescript
-deletePatient(dc: DataConnect, vars: DeletePatientVariables): MutationPromise<DeletePatientData, DeletePatientVariables>;
+deletePatientWithClinicContext(dc: DataConnect, vars: DeletePatientWithClinicContextVariables): MutationPromise<DeletePatientWithClinicContextData, DeletePatientWithClinicContextVariables>;
 
-interface DeletePatientRef {
+interface DeletePatientWithClinicContextRef {
   ...
-  (dc: DataConnect, vars: DeletePatientVariables): MutationRef<DeletePatientData, DeletePatientVariables>;
+  (dc: DataConnect, vars: DeletePatientWithClinicContextVariables): MutationRef<DeletePatientWithClinicContextData, DeletePatientWithClinicContextVariables>;
 }
-export const deletePatientRef: DeletePatientRef;
+export const deletePatientWithClinicContextRef: DeletePatientWithClinicContextRef;
 ```
 
-If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the deletePatientRef:
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the deletePatientWithClinicContextRef:
 ```typescript
-const name = deletePatientRef.operationName;
+const name = deletePatientWithClinicContextRef.operationName;
 console.log(name);
 ```
 
 ### Variables
-The `DeletePatient` mutation requires an argument of type `DeletePatientVariables`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+The `DeletePatientWithClinicContext` mutation requires an argument of type `DeletePatientWithClinicContextVariables`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
 
 ```typescript
-export interface DeletePatientVariables {
+export interface DeletePatientWithClinicContextVariables {
   id: UUIDString;
+  clinicId: UUIDString;
 }
 ```
 ### Return Type
-Recall that executing the `DeletePatient` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+Recall that executing the `DeletePatientWithClinicContext` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
 
-The `data` property is an object of type `DeletePatientData`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+The `data` property is an object of type `DeletePatientWithClinicContextData`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
 ```typescript
-export interface DeletePatientData {
+export interface DeletePatientWithClinicContextData {
+  user_update?: User_Key | null;
   patient_update?: Patient_Key | null;
 }
 ```
-### Using `DeletePatient`'s action shortcut function
+### Using `DeletePatientWithClinicContext`'s action shortcut function
 
 ```typescript
 import { getDataConnect } from 'firebase/data-connect';
-import { connectorConfig, deletePatient, DeletePatientVariables } from '@historias/dataconnect';
+import { connectorConfig, deletePatientWithClinicContext, DeletePatientWithClinicContextVariables } from '@historias/dataconnect';
 
-// The `DeletePatient` mutation requires an argument of type `DeletePatientVariables`:
-const deletePatientVars: DeletePatientVariables = {
+// The `DeletePatientWithClinicContext` mutation requires an argument of type `DeletePatientWithClinicContextVariables`:
+const deletePatientWithClinicContextVars: DeletePatientWithClinicContextVariables = {
   id: ..., 
+  clinicId: ..., 
 };
 
-// Call the `deletePatient()` function to execute the mutation.
+// Call the `deletePatientWithClinicContext()` function to execute the mutation.
 // You can use the `await` keyword to wait for the promise to resolve.
-const { data } = await deletePatient(deletePatientVars);
+const { data } = await deletePatientWithClinicContext(deletePatientWithClinicContextVars);
 // Variables can be defined inline as well.
-const { data } = await deletePatient({ id: ..., });
+const { data } = await deletePatientWithClinicContext({ id: ..., clinicId: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
-const { data } = await deletePatient(dataConnect, deletePatientVars);
+const { data } = await deletePatientWithClinicContext(dataConnect, deletePatientWithClinicContextVars);
 
+console.log(data.user_update);
 console.log(data.patient_update);
 
 // Or, you can use the `Promise` API.
-deletePatient(deletePatientVars).then((response) => {
+deletePatientWithClinicContext(deletePatientWithClinicContextVars).then((response) => {
   const data = response.data;
+  console.log(data.user_update);
   console.log(data.patient_update);
 });
 ```
 
-### Using `DeletePatient`'s `MutationRef` function
+### Using `DeletePatientWithClinicContext`'s `MutationRef` function
 
 ```typescript
 import { getDataConnect, executeMutation } from 'firebase/data-connect';
-import { connectorConfig, deletePatientRef, DeletePatientVariables } from '@historias/dataconnect';
+import { connectorConfig, deletePatientWithClinicContextRef, DeletePatientWithClinicContextVariables } from '@historias/dataconnect';
 
-// The `DeletePatient` mutation requires an argument of type `DeletePatientVariables`:
-const deletePatientVars: DeletePatientVariables = {
+// The `DeletePatientWithClinicContext` mutation requires an argument of type `DeletePatientWithClinicContextVariables`:
+const deletePatientWithClinicContextVars: DeletePatientWithClinicContextVariables = {
   id: ..., 
+  clinicId: ..., 
 };
 
-// Call the `deletePatientRef()` function to get a reference to the mutation.
-const ref = deletePatientRef(deletePatientVars);
+// Call the `deletePatientWithClinicContextRef()` function to get a reference to the mutation.
+const ref = deletePatientWithClinicContextRef(deletePatientWithClinicContextVars);
 // Variables can be defined inline as well.
-const ref = deletePatientRef({ id: ..., });
+const ref = deletePatientWithClinicContextRef({ id: ..., clinicId: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
-const ref = deletePatientRef(dataConnect, deletePatientVars);
+const ref = deletePatientWithClinicContextRef(dataConnect, deletePatientWithClinicContextVars);
 
 // Call `executeMutation()` on the reference to execute the mutation.
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await executeMutation(ref);
 
+console.log(data.user_update);
 console.log(data.patient_update);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
+  console.log(data.user_update);
   console.log(data.patient_update);
 });
 ```
@@ -3269,6 +3397,11 @@ export interface UpdateConsultationVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
@@ -3304,6 +3437,11 @@ const updateConsultationVars: UpdateConsultationVariables = {
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3316,7 +3454,7 @@ const updateConsultationVars: UpdateConsultationVariables = {
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await updateConsultation(updateConsultationVars);
 // Variables can be defined inline as well.
-const { data } = await updateConsultation({ id: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const { data } = await updateConsultation({ id: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -3349,6 +3487,11 @@ const updateConsultationVars: UpdateConsultationVariables = {
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3360,7 +3503,7 @@ const updateConsultationVars: UpdateConsultationVariables = {
 // Call the `updateConsultationRef()` function to get a reference to the mutation.
 const ref = updateConsultationRef(updateConsultationVars);
 // Variables can be defined inline as well.
-const ref = updateConsultationRef({ id: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const ref = updateConsultationRef({ id: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -3424,6 +3567,11 @@ export interface UpdateConsultationWithClinicContextVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
@@ -3461,6 +3609,11 @@ const updateConsultationWithClinicContextVars: UpdateConsultationWithClinicConte
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3473,7 +3626,7 @@ const updateConsultationWithClinicContextVars: UpdateConsultationWithClinicConte
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await updateConsultationWithClinicContext(updateConsultationWithClinicContextVars);
 // Variables can be defined inline as well.
-const { data } = await updateConsultationWithClinicContext({ id: ..., clinicId: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const { data } = await updateConsultationWithClinicContext({ id: ..., clinicId: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -3509,6 +3662,11 @@ const updateConsultationWithClinicContextVars: UpdateConsultationWithClinicConte
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3520,7 +3678,7 @@ const updateConsultationWithClinicContextVars: UpdateConsultationWithClinicConte
 // Call the `updateConsultationWithClinicContextRef()` function to get a reference to the mutation.
 const ref = updateConsultationWithClinicContextRef(updateConsultationWithClinicContextVars);
 // Variables can be defined inline as well.
-const ref = updateConsultationWithClinicContextRef({ id: ..., clinicId: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const ref = updateConsultationWithClinicContextRef({ id: ..., clinicId: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -3587,6 +3745,11 @@ export interface SaveConsultationWithClinicContextVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
@@ -3625,6 +3788,11 @@ const saveConsultationWithClinicContextVars: SaveConsultationWithClinicContextVa
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3637,7 +3805,7 @@ const saveConsultationWithClinicContextVars: SaveConsultationWithClinicContextVa
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await saveConsultationWithClinicContext(saveConsultationWithClinicContextVars);
 // Variables can be defined inline as well.
-const { data } = await saveConsultationWithClinicContext({ id: ..., clinicId: ..., status: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const { data } = await saveConsultationWithClinicContext({ id: ..., clinicId: ..., status: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -3674,6 +3842,11 @@ const saveConsultationWithClinicContextVars: SaveConsultationWithClinicContextVa
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3685,7 +3858,7 @@ const saveConsultationWithClinicContextVars: SaveConsultationWithClinicContextVa
 // Call the `saveConsultationWithClinicContextRef()` function to get a reference to the mutation.
 const ref = saveConsultationWithClinicContextRef(saveConsultationWithClinicContextVars);
 // Variables can be defined inline as well.
-const ref = saveConsultationWithClinicContextRef({ id: ..., clinicId: ..., status: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const ref = saveConsultationWithClinicContextRef({ id: ..., clinicId: ..., status: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -3754,6 +3927,11 @@ export interface SignConsultationWithClinicContextVariables {
   evolutionText?: string | null;
   studiesText?: string | null;
   prescriptionText?: string | null;
+  referralSpecialty?: string | null;
+  referralNote?: string | null;
+  studiesList?: unknown | null;
+  prescriptionsList?: unknown | null;
+  referralsList?: unknown | null;
   diagnosisNotes?: string | null;
   treatmentPlan?: string | null;
   evolution?: string | null;
@@ -3795,6 +3973,11 @@ const signConsultationWithClinicContextVars: SignConsultationWithClinicContextVa
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3807,7 +3990,7 @@ const signConsultationWithClinicContextVars: SignConsultationWithClinicContextVa
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await signConsultationWithClinicContext(signConsultationWithClinicContextVars);
 // Variables can be defined inline as well.
-const { data } = await signConsultationWithClinicContext({ id: ..., clinicId: ..., signedById: ..., appointmentId: ..., skipAppointmentUpdate: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const { data } = await signConsultationWithClinicContext({ id: ..., clinicId: ..., signedById: ..., appointmentId: ..., skipAppointmentUpdate: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -3848,6 +4031,11 @@ const signConsultationWithClinicContextVars: SignConsultationWithClinicContextVa
   evolutionText: ..., // optional
   studiesText: ..., // optional
   prescriptionText: ..., // optional
+  referralSpecialty: ..., // optional
+  referralNote: ..., // optional
+  studiesList: ..., // optional
+  prescriptionsList: ..., // optional
+  referralsList: ..., // optional
   diagnosisNotes: ..., // optional
   treatmentPlan: ..., // optional
   evolution: ..., // optional
@@ -3859,7 +4047,7 @@ const signConsultationWithClinicContextVars: SignConsultationWithClinicContextVa
 // Call the `signConsultationWithClinicContextRef()` function to get a reference to the mutation.
 const ref = signConsultationWithClinicContextRef(signConsultationWithClinicContextVars);
 // Variables can be defined inline as well.
-const ref = signConsultationWithClinicContextRef({ id: ..., clinicId: ..., signedById: ..., appointmentId: ..., skipAppointmentUpdate: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
+const ref = signConsultationWithClinicContextRef({ id: ..., clinicId: ..., signedById: ..., appointmentId: ..., skipAppointmentUpdate: ..., nextVisitAt: ..., reason: ..., currentIllness: ..., physicalExam: ..., functionalExam: ..., studies: ..., evolutionText: ..., studiesText: ..., prescriptionText: ..., referralSpecialty: ..., referralNote: ..., studiesList: ..., prescriptionsList: ..., referralsList: ..., diagnosisNotes: ..., treatmentPlan: ..., evolution: ..., plan: ..., notes: ..., vitals: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -4360,6 +4548,275 @@ executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.patient_update);
   console.log(data.patientStudy_insert);
+});
+```
+
+## CreateDoctor
+You can execute the `CreateDoctor` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect/index.d.ts](./index.d.ts):
+```typescript
+createDoctor(vars: CreateDoctorVariables): MutationPromise<CreateDoctorData, CreateDoctorVariables>;
+
+interface CreateDoctorRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: CreateDoctorVariables): MutationRef<CreateDoctorData, CreateDoctorVariables>;
+}
+export const createDoctorRef: CreateDoctorRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+createDoctor(dc: DataConnect, vars: CreateDoctorVariables): MutationPromise<CreateDoctorData, CreateDoctorVariables>;
+
+interface CreateDoctorRef {
+  ...
+  (dc: DataConnect, vars: CreateDoctorVariables): MutationRef<CreateDoctorData, CreateDoctorVariables>;
+}
+export const createDoctorRef: CreateDoctorRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the createDoctorRef:
+```typescript
+const name = createDoctorRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `CreateDoctor` mutation requires an argument of type `CreateDoctorVariables`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface CreateDoctorVariables {
+  clinicId: UUIDString;
+  userId: UUIDString;
+  professionalId: UUIDString;
+  profileId: UUIDString;
+  username: string;
+  email: string;
+  fullName: string;
+  firebaseUid: string;
+  specialties: string;
+  templateType?: string;
+}
+```
+### Return Type
+Recall that executing the `CreateDoctor` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `CreateDoctorData`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface CreateDoctorData {
+  user_update?: User_Key | null;
+  user_insert: User_Key;
+  professional_insert: Professional_Key;
+  userProfile_insert: UserProfile_Key;
+}
+```
+### Using `CreateDoctor`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, createDoctor, CreateDoctorVariables } from '@historias/dataconnect';
+
+// The `CreateDoctor` mutation requires an argument of type `CreateDoctorVariables`:
+const createDoctorVars: CreateDoctorVariables = {
+  clinicId: ..., 
+  userId: ..., 
+  professionalId: ..., 
+  profileId: ..., 
+  username: ..., 
+  email: ..., 
+  fullName: ..., 
+  firebaseUid: ..., 
+  specialties: ..., 
+  templateType: ..., // optional
+};
+
+// Call the `createDoctor()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await createDoctor(createDoctorVars);
+// Variables can be defined inline as well.
+const { data } = await createDoctor({ clinicId: ..., userId: ..., professionalId: ..., profileId: ..., username: ..., email: ..., fullName: ..., firebaseUid: ..., specialties: ..., templateType: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await createDoctor(dataConnect, createDoctorVars);
+
+console.log(data.user_update);
+console.log(data.user_insert);
+console.log(data.professional_insert);
+console.log(data.userProfile_insert);
+
+// Or, you can use the `Promise` API.
+createDoctor(createDoctorVars).then((response) => {
+  const data = response.data;
+  console.log(data.user_update);
+  console.log(data.user_insert);
+  console.log(data.professional_insert);
+  console.log(data.userProfile_insert);
+});
+```
+
+### Using `CreateDoctor`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, createDoctorRef, CreateDoctorVariables } from '@historias/dataconnect';
+
+// The `CreateDoctor` mutation requires an argument of type `CreateDoctorVariables`:
+const createDoctorVars: CreateDoctorVariables = {
+  clinicId: ..., 
+  userId: ..., 
+  professionalId: ..., 
+  profileId: ..., 
+  username: ..., 
+  email: ..., 
+  fullName: ..., 
+  firebaseUid: ..., 
+  specialties: ..., 
+  templateType: ..., // optional
+};
+
+// Call the `createDoctorRef()` function to get a reference to the mutation.
+const ref = createDoctorRef(createDoctorVars);
+// Variables can be defined inline as well.
+const ref = createDoctorRef({ clinicId: ..., userId: ..., professionalId: ..., profileId: ..., username: ..., email: ..., fullName: ..., firebaseUid: ..., specialties: ..., templateType: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = createDoctorRef(dataConnect, createDoctorVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.user_update);
+console.log(data.user_insert);
+console.log(data.professional_insert);
+console.log(data.userProfile_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.user_update);
+  console.log(data.user_insert);
+  console.log(data.professional_insert);
+  console.log(data.userProfile_insert);
+});
+```
+
+## UpdateDoctorProfile
+You can execute the `UpdateDoctorProfile` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect/index.d.ts](./index.d.ts):
+```typescript
+updateDoctorProfile(vars: UpdateDoctorProfileVariables): MutationPromise<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+
+interface UpdateDoctorProfileRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateDoctorProfileVariables): MutationRef<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+}
+export const updateDoctorProfileRef: UpdateDoctorProfileRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+updateDoctorProfile(dc: DataConnect, vars: UpdateDoctorProfileVariables): MutationPromise<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+
+interface UpdateDoctorProfileRef {
+  ...
+  (dc: DataConnect, vars: UpdateDoctorProfileVariables): MutationRef<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+}
+export const updateDoctorProfileRef: UpdateDoctorProfileRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the updateDoctorProfileRef:
+```typescript
+const name = updateDoctorProfileRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `UpdateDoctorProfile` mutation requires an argument of type `UpdateDoctorProfileVariables`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface UpdateDoctorProfileVariables {
+  id: UUIDString;
+  fullName: string;
+  specialties: string;
+  templateType: string;
+}
+```
+### Return Type
+Recall that executing the `UpdateDoctorProfile` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `UpdateDoctorProfileData`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface UpdateDoctorProfileData {
+  userProfile_update?: UserProfile_Key | null;
+}
+```
+### Using `UpdateDoctorProfile`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, updateDoctorProfile, UpdateDoctorProfileVariables } from '@historias/dataconnect';
+
+// The `UpdateDoctorProfile` mutation requires an argument of type `UpdateDoctorProfileVariables`:
+const updateDoctorProfileVars: UpdateDoctorProfileVariables = {
+  id: ..., 
+  fullName: ..., 
+  specialties: ..., 
+  templateType: ..., 
+};
+
+// Call the `updateDoctorProfile()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await updateDoctorProfile(updateDoctorProfileVars);
+// Variables can be defined inline as well.
+const { data } = await updateDoctorProfile({ id: ..., fullName: ..., specialties: ..., templateType: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await updateDoctorProfile(dataConnect, updateDoctorProfileVars);
+
+console.log(data.userProfile_update);
+
+// Or, you can use the `Promise` API.
+updateDoctorProfile(updateDoctorProfileVars).then((response) => {
+  const data = response.data;
+  console.log(data.userProfile_update);
+});
+```
+
+### Using `UpdateDoctorProfile`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, updateDoctorProfileRef, UpdateDoctorProfileVariables } from '@historias/dataconnect';
+
+// The `UpdateDoctorProfile` mutation requires an argument of type `UpdateDoctorProfileVariables`:
+const updateDoctorProfileVars: UpdateDoctorProfileVariables = {
+  id: ..., 
+  fullName: ..., 
+  specialties: ..., 
+  templateType: ..., 
+};
+
+// Call the `updateDoctorProfileRef()` function to get a reference to the mutation.
+const ref = updateDoctorProfileRef(updateDoctorProfileVars);
+// Variables can be defined inline as well.
+const ref = updateDoctorProfileRef({ id: ..., fullName: ..., specialties: ..., templateType: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = updateDoctorProfileRef(dataConnect, updateDoctorProfileVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.userProfile_update);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.userProfile_update);
 });
 ```
 

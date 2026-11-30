@@ -8,8 +8,11 @@ import type {
   PatientDetail,
   ReportsDataset,
   Summary,
+  DoctorAccount,
+  PrintTemplateType,
   User
 } from '../types';
+import { firebaseAuth } from '../services/firebase/client';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -30,6 +33,15 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+
+  if (!headers.has('Authorization') && firebaseAuth?.currentUser) {
+    try {
+      const idToken = await firebaseAuth.currentUser.getIdToken();
+      if (idToken) headers.set('Authorization', `Bearer ${idToken}`);
+    } catch {
+      // ignore
+    }
+  }
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -70,7 +82,12 @@ export const api = {
         body: JSON.stringify({ identifier, password })
       }),
     me: () => request<{ user: User }>('/api/auth/me'),
-    logout: () => request<void>('/api/auth/logout', { method: 'POST' })
+    logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+    changePassword: (password: string) =>
+      request<{ success: boolean; message: string }>('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ newPassword: password })
+      })
   },
   patients: {
     list: (q = '', limit = 25, offset = 0) =>
@@ -135,6 +152,43 @@ export const api = {
       }),
   },
   catalogs: () => request<Catalogs>('/api/catalogs'),
+  doctors: {
+    list: () => request<DoctorAccount[]>('/api/doctors'),
+    create: (payload: {
+      email: string;
+      password: string;
+      fullName: string;
+      specialties: string;
+      templateType?: PrintTemplateType;
+    }) =>
+      request<void>('/api/doctors', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }),
+    updateProfile: (
+      id: string,
+      payload: {
+        fullName: string;
+        specialties: string;
+        templateType: PrintTemplateType;
+      }
+    ) =>
+      request<void>(`/api/doctors/${id}/profile`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      }),
+    changePassword: (
+      userId: string,
+      payload: {
+        password: string;
+        firebaseUid?: string;
+      }
+    ) =>
+      request<{ success: boolean; message: string }>(`/api/doctors/${userId}/password`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      })
+  },
   reports: {
     get: (from: string, to: string) => request<ReportsDataset>(`/api/reports${queryString({ from, to })}`)
   },

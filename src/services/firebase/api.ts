@@ -22,6 +22,9 @@ import {
   deleteConsultationWithClinicContext,
   updatePatientWithClinicContext,
   saveConsultationWithClinicContext,
+  createDoctor,
+  listDoctors,
+  updateDoctorProfile,
 } from '@historias/dataconnect';
 import { QueryFetchPolicy } from 'firebase/data-connect';
 import { ApiError } from '../../lib/api';
@@ -35,9 +38,18 @@ import type {
   PatientDetail,
   Summary,
   ReportsDataset,
-  PatientStudy
+  PatientStudy,
+  DoctorAccount,
+  PrintTemplateType
 } from '../../types';
-import { getFirebaseSession, signInWithFirebase, signOutFromFirebase } from './auth';
+import {
+  getFirebaseSession,
+  signInWithFirebase,
+  signOutFromFirebase,
+  createDoctorAuthAccount,
+  updateCurrentUserPassword,
+  adminChangeDoctorPassword
+} from './auth';
 import { requireFirebase } from './client';
 import { removeStudyAssets, uploadStudyAssets } from './study-storage';
 import { normalizePatientSearch } from '../../lib/format';
@@ -138,7 +150,8 @@ function mapPatient(record: Record<string, any>): Patient {
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     lastVisitAt: record.consultations_on_patient?.[0]?.consultedAt ?? null,
-    nextAppointmentAt: next
+    nextAppointmentAt: next,
+    doctorId: record.doctorId ?? null
   };
 }
 
@@ -191,6 +204,49 @@ function mapConsultation(record: Record<string, any>): Consultation {
       }))
     );
   }
+
+  let studiesList: Array<{ id: string; text: string }> = [];
+  if (Array.isArray(record.studiesList) && record.studiesList.length > 0) {
+    studiesList = record.studiesList.map((item: any, idx: number) => ({
+      id: String(item?.id || `study-${idx + 1}`),
+      text: typeof item === 'string' ? item : String(item?.text ?? '')
+    }));
+  } else if (record.studiesText || record.studies) {
+    studiesList = [{ id: 'study-1', text: String(record.studiesText || record.studies || '') }];
+  }
+
+  let prescriptionsList: Array<{ id: string; text: string }> = [];
+  if (Array.isArray(record.prescriptionsList) && record.prescriptionsList.length > 0) {
+    prescriptionsList = record.prescriptionsList.map((item: any, idx: number) => ({
+      id: String(item?.id || `rx-${idx + 1}`),
+      text: typeof item === 'string' ? item : String(item?.text ?? '')
+    }));
+  } else if (record.prescriptionText) {
+    prescriptionsList = [{ id: 'rx-1', text: String(record.prescriptionText) }];
+  } else if ((prescriptionItems ?? []).length > 0) {
+    const formatted = (prescriptionItems ?? []).map((item) =>
+      [item.medication, item.presentation, item.dose, item.frequency, item.route, item.duration, item.quantity, item.instructions]
+        .filter(Boolean)
+        .join(' · ')
+    ).join('\n');
+    prescriptionsList = [{ id: 'rx-1', text: formatted }];
+  }
+
+  let referralsList: Array<{ id: string; specialty: string; note: string }> = [];
+  if (Array.isArray(record.referralsList) && record.referralsList.length > 0) {
+    referralsList = record.referralsList.map((item: any, idx: number) => ({
+      id: String(item?.id || `ref-${idx + 1}`),
+      specialty: typeof item?.specialty === 'string' ? item.specialty : '',
+      note: typeof item?.note === 'string' ? item.note : (typeof item?.text === 'string' ? item.text : '')
+    }));
+  } else if (record.referralSpecialty || record.referralNote) {
+    referralsList = [{
+      id: 'ref-1',
+      specialty: String(record.referralSpecialty ?? ''),
+      note: String(record.referralNote ?? '')
+    }];
+  }
+
   return {
     id: record.id,
     patientId: record.patientId,
@@ -215,6 +271,11 @@ function mapConsultation(record: Record<string, any>): Consultation {
     evolutionText: record.evolutionText ?? (record.status === 'borrador' ? '' : [record.reason, record.currentIllness, record.physicalExam, record.functionalExam, record.diagnosisNotes, record.treatmentPlan, record.evolution, record.plan].filter(Boolean).join('\n\n')),
     studiesText: record.studiesText ?? record.studies ?? null,
     prescriptionText: record.prescriptionText ?? ((prescriptionItems ?? []).length ? (prescriptionItems ?? []).map((item) => [item.medication, item.presentation, item.dose, item.frequency, item.route, item.duration, item.quantity, item.instructions].filter(Boolean).join(' · ')).join('\n') : [record.plan, record.treatmentPlan].filter(Boolean).join('\n\n')),
+    referralSpecialty: record.referralSpecialty ?? null,
+    referralNote: record.referralNote ?? null,
+    studiesList,
+    prescriptionsList,
+    referralsList,
     diagnosisNotes: record.diagnosisNotes ?? null,
     treatmentPlan: record.treatmentPlan ?? null,
     evolution: record.evolution ?? null,
@@ -224,6 +285,7 @@ function mapConsultation(record: Record<string, any>): Consultation {
     vitals: (record.vitals ?? {}) as Record<string, string>,
     status: record.status,
     signedAt: iso(record.signedAt),
+    doctorId: record.doctorId ?? null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt
   };
@@ -246,7 +308,8 @@ function mapAppointment(record: Record<string, any>): Appointment {
     reason: record.reason ?? null,
     status: record.status,
     notes: record.notes ?? null,
-    consultationId: record.consultation_on_appointment?.id ?? null
+    consultationId: record.consultation_on_appointment?.id ?? null,
+    doctorId: record.doctorId ?? null
   };
 }
 
@@ -319,7 +382,8 @@ export const firebaseApi = {
     login: (identifier: string, password: string) =>
       signInWithFirebase(identifier, password).then((user) => ({ user })),
     me: () => getFirebaseSession().then((user) => ({ user })),
-    logout: () => signOutFromFirebase()
+    logout: () => signOutFromFirebase(),
+    changePassword: (password: string) => updateCurrentUserPassword(password)
   },
   patients: {
     async list(q = '', limit = 25, offset = 0) {
@@ -678,6 +742,11 @@ export const firebaseApi = {
         evolutionText: String(payload.evolutionText ?? ''),
         studiesText: String(payload.studiesText ?? ''),
         prescriptionText: String(payload.prescriptionText ?? ''),
+        referralSpecialty: (payload.referralSpecialty as string | null) ?? null,
+        referralNote: (payload.referralNote as string | null) ?? null,
+        studiesList: payload.studiesList ?? [],
+        prescriptionsList: payload.prescriptionsList ?? [],
+        referralsList: payload.referralsList ?? [],
         diagnosisNotes: (payload.diagnosisNotes as string | null) ?? null,
         treatmentPlan: (payload.treatmentPlan as string | null) ?? null,
         evolution: (payload.evolution as string | null) ?? null,
@@ -743,6 +812,11 @@ export const firebaseApi = {
         evolutionText: String(payload.evolutionText ?? ''),
         studiesText: String(payload.studiesText ?? ''),
         prescriptionText: String(payload.prescriptionText ?? ''),
+        referralSpecialty: (payload.referralSpecialty as string | null) ?? null,
+        referralNote: (payload.referralNote as string | null) ?? null,
+        studiesList: payload.studiesList ?? [],
+        prescriptionsList: payload.prescriptionsList ?? [],
+        referralsList: payload.referralsList ?? [],
         diagnosisNotes: (payload.diagnosisNotes as string | null) ?? null,
         treatmentPlan: (payload.treatmentPlan as string | null) ?? null,
         evolution: (payload.evolution as string | null) ?? null,
@@ -854,6 +928,80 @@ export const firebaseApi = {
         if (consultationRecords.length < limit && patientRecords.length < limit) break;
       }
       return { consultations, patients };
+    }
+  },
+  doctors: {
+    async list(): Promise<DoctorAccount[]> {
+      const { data } = await listDoctors(dc(), serverOnly);
+      return (data.userProfiles ?? []).map((p) => ({
+        id: p.id,
+        userId: p.userId ?? '',
+        firebaseUid: p.firebaseUid ?? '',
+        fullName: p.fullName,
+        specialties: p.specialties,
+        templateType: (p.templateType as PrintTemplateType) || 'GENERICA_MEDICO',
+        createdAt: p.createdAt,
+        email: p.user?.email ?? null,
+        username: p.user?.username ?? '',
+        isActive: p.user?.isActive ?? true,
+        role: p.user?.role ?? 'medico'
+      }));
+    },
+    async create(params: {
+      email: string;
+      password: string;
+      fullName: string;
+      specialties: string;
+      templateType?: PrintTemplateType;
+    }): Promise<void> {
+      const session = await getFirebaseSession();
+      if (!session) throw new ApiError('No hay sesión activa', 401, 'unauthorized');
+      if (session.role !== 'admin') {
+        throw new ApiError('Solo un administrador puede crear cuentas de médicos', 403, 'forbidden');
+      }
+
+      const firebaseUid = await createDoctorAuthAccount(params.email, params.password);
+      const userId = crypto.randomUUID();
+      const professionalId = crypto.randomUUID();
+      const profileId = crypto.randomUUID();
+      const username = params.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '_');
+
+      await createDoctor(dc(), {
+        clinicId: session.clinicId,
+        userId,
+        professionalId,
+        profileId,
+        username,
+        email: params.email.trim().toLowerCase(),
+        fullName: params.fullName.trim(),
+        firebaseUid,
+        specialties: params.specialties.trim(),
+        templateType: params.templateType || 'GENERICA_MEDICO'
+      });
+    },
+    async updateProfile(
+      id: string,
+      payload: {
+        fullName: string;
+        specialties: string;
+        templateType: PrintTemplateType;
+      }
+    ): Promise<void> {
+      await updateDoctorProfile(dc(), {
+        id,
+        fullName: payload.fullName.trim(),
+        specialties: payload.specialties.trim(),
+        templateType: payload.templateType
+      });
+    },
+    async changePassword(
+      userId: string,
+      payload: {
+        password: string;
+        firebaseUid?: string;
+      }
+    ): Promise<void> {
+      await adminChangeDoctorPassword(userId, payload.password, payload.firebaseUid);
     }
   },
   async catalogs(): Promise<Catalogs> {

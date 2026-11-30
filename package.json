@@ -9,11 +9,13 @@
     "dev:api": "node --watch server/index.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "start": "node server/static.mjs",
+    "start": "node server/index.mjs",
+    "start:static": "node server/static.mjs",
     "seed": "node server/seed.mjs",
     "migrate:legacy": "node server/migrate-legacy.mjs",
-    "firebase:compile": "firebase dataconnect:compile --service studio-9955473018-e374d-service --location us-east4",
-    "firebase:sdk": "firebase dataconnect:sdk:generate --service studio-9955473018-e374d-service --location us-east4 --non-interactive"
+    "firebase:compile": "node scripts/compile-dataconnect.mjs",
+    "firebase:sdk": "node scripts/compile-dataconnect.mjs",
+    "firebase:deploy": "node scripts/deploy-dataconnect.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

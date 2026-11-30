@@ -245,6 +245,34 @@ exports.createPatientStudy = function createPatientStudy(dcOrVars, vars) {
 }
 ;
 
+const createDoctorRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateDoctor', inputVars);
+}
+createDoctorRef.operationName = 'CreateDoctor';
+exports.createDoctorRef = createDoctorRef;
+
+exports.createDoctor = function createDoctor(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(createDoctorRef(dcInstance, inputVars));
+}
+;
+
+const updateDoctorProfileRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateDoctorProfile', inputVars);
+}
+updateDoctorProfileRef.operationName = 'UpdateDoctorProfile';
+exports.updateDoctorProfileRef = updateDoctorProfileRef;
+
+exports.updateDoctorProfile = function updateDoctorProfile(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateDoctorProfileRef(dcInstance, inputVars));
+}
+;
+
 const getSessionRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
@@ -437,5 +465,20 @@ exports.clinicReports = function clinicReports(dcOrVars, varsOrOptions, options)
   
   const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(clinicReportsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listDoctorsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListDoctors');
+}
+listDoctorsRef.operationName = 'ListDoctors';
+exports.listDoctorsRef = listDoctorsRef;
+
+exports.listDoctors = function listDoctors(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listDoctorsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;

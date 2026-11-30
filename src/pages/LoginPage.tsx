@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, LockKeyhole, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { ApiError } from '../lib/data';
 import { useFirebaseBackend } from '../services/firebase/client';
-import { Button, Input } from '../components/ui';
+import { Button, Input, PasswordInput } from '../components/ui';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -12,7 +12,6 @@ export function LoginPage() {
   const location = useLocation();
   const [identifier, setIdentifier] = useState(useFirebaseBackend ? '' : 'demo@clinica.local');
   const [password, setPassword] = useState(useFirebaseBackend ? '' : 'Demo1234!');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,24 +114,15 @@ export function LoginPage() {
             <label className="block">
               <span className="label">Contraseña</span>
               <div className="relative">
-                <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/30" />
-                <Input
-                  className="pl-10 pr-11"
-                  type={showPassword ? 'text' : 'password'}
+                <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink/30" />
+                <PasswordInput
+                  className="pl-10"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="current-password"
                   placeholder="••••••••"
                   required
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="focus-ring absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink/40 hover:bg-ink/5 hover:text-ink"
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
               </div>
             </label>
 

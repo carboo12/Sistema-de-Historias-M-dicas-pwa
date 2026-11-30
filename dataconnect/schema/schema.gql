@@ -29,7 +29,7 @@ type User @table(name: "users", key: "id") {
   email: String
   fullName: String!
   role: String!
-  permissions: Any!
+  permissions: Any! @default(sql: "'{}'::jsonb")
   isActive: Boolean!
   mustChangePassword: Boolean!
   lastLoginAt: Timestamp
@@ -131,6 +131,7 @@ type Patient @table(name: "patients", key: "id") {
   isSuspended: Boolean! @default(value: false)
   suspensionReason: String
   notes: String
+  doctorId: String
   createdBy: User
   metadata: Any! @default(sql: "'{}'::jsonb")
   searchText: String
@@ -180,6 +181,7 @@ type Appointment @table(name: "appointments", key: "id") {
   source: String!
   legacyId: String
   legacyStatus: String
+  doctorId: String
   createdBy: User
   metadata: Any! @default(sql: "'{}'::jsonb")
   createdAt: Timestamp! @default(expr: "request.time")
@@ -204,6 +206,11 @@ type Consultation @table(name: "consultations", key: "id") {
   evolutionText: String
   studiesText: String
   prescriptionText: String
+  referralSpecialty: String
+  referralNote: String
+  studiesList: Any @default(sql: "'[]'::jsonb")
+  prescriptionsList: Any @default(sql: "'[]'::jsonb")
+  referralsList: Any @default(sql: "'[]'::jsonb")
   diagnosisNotes: String
   treatmentPlan: String
   evolution: String
@@ -214,6 +221,7 @@ type Consultation @table(name: "consultations", key: "id") {
   signedAt: Timestamp
   source: String!
   legacyId: String
+  doctorId: String
   createdBy: User
   signedBy: User
   metadata: Any! @default(sql: "'{}'::jsonb")
@@ -304,6 +312,18 @@ type PatientAnamnesisAnswer @table(name: "patient_anamnesis_answers", key: "id")
   recordedAt: Timestamp!
   source: String!
   legacyId: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type UserProfile @table(name: "user_profiles", key: "id") {
+  id: UUID! @default(expr: "uuidV4()")
+  clinic: Clinic!
+  user: User @unique
+  firebaseUid: String @unique
+  fullName: String!
+  specialties: String!
+  templateType: String! @default(value: "GENERICA_MEDICO")
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")
 }

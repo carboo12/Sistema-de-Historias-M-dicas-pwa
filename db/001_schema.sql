@@ -229,6 +229,7 @@ create table public.patients (
   is_suspended boolean not null default false,
   suspension_reason text,
   notes text,
+  doctor_id text,
   metadata jsonb not null default '{}'::jsonb,
   search_text text generated always as (
     lower(public.immutable_unaccent(
@@ -445,6 +446,7 @@ create table public.appointments (
   source text not null default 'web',
   legacy_id text,
   legacy_status text,
+  doctor_id text,
   metadata jsonb not null default '{}'::jsonb,
   created_by uuid references public.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -489,6 +491,11 @@ create table public.consultations (
   evolution_text text,
   studies_text text,
   prescription_text text,
+  referral_specialty text,
+  referral_note text,
+  studies_list jsonb not null default '[]'::jsonb,
+  prescriptions_list jsonb not null default '[]'::jsonb,
+  referrals_list jsonb not null default '[]'::jsonb,
   diagnosis_notes text,
   treatment_plan text,
   evolution text,
@@ -501,6 +508,7 @@ create table public.consultations (
   signed_by uuid references public.users(id) on delete set null,
   source text not null default 'web',
   legacy_id text,
+  doctor_id text,
   metadata jsonb not null default '{}'::jsonb,
   created_by uuid references public.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -616,6 +624,7 @@ create table public.documents (
     check (status in ('borrador', 'emitido', 'anulado')),
   file_url text,
   legacy_id text,
+  doctor_id text,
   metadata jsonb not null default '{}'::jsonb,
   created_by uuid references public.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -800,5 +809,20 @@ begin
   end loop;
 end;
 $$;
+
+create table if not exists public.user_profiles (
+  id uuid primary key default uuid_generate_v4(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade unique,
+  firebase_uid text unique,
+  full_name text not null,
+  specialties text not null default '',
+  template_type text not null default 'GENERICA_MEDICO' check (template_type in ('PRINCIPAL_DRX', 'GENERICA_MEDICO')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_user_profiles_clinic_id on public.user_profiles(clinic_id);
+create index if not exists idx_user_profiles_firebase_uid on public.user_profiles(firebase_uid);
 
 commit;
