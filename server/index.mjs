@@ -4,6 +4,7 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { closeDatabase, one } from './db.mjs';
 import { HttpError } from './lib.mjs';
@@ -14,6 +15,14 @@ import { agendaRoutes } from './routes/agenda.mjs';
 import { consultationRoutes } from './routes/consultations.mjs';
 import { catalogRoutes } from './routes/catalogs.mjs';
 import { reportRoutes } from './routes/reports.mjs';
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Server] Unhandled promise rejection:', reason);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('[Server] Uncaught exception:', error);
+});
 
 const app = Fastify({
   logger: {
@@ -31,8 +40,13 @@ await app.register(jwt, {
     signed: false
   }
 });
+
+const allowedOrigins = process.env.APP_ORIGIN
+  ? process.env.APP_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : null;
+
 await app.register(cors, {
-  origin: process.env.APP_ORIGIN || 'http://localhost:5173',
+  origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : true,
   credentials: true
 });
 
@@ -47,23 +61,28 @@ app.decorate('authenticate', async (request, reply) => {
   const authHeader = request.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const bearerToken = authHeader.slice(7).trim();
-    const adminAuth = getFirebaseAdminAuth();
+    const adminAuth = await getFirebaseAdminAuth();
     if (adminAuth) {
       try {
         const decoded = await adminAuth.verifyIdToken(bearerToken);
-        const userRow = await one(
-          `select id, clinic_id, username, email, full_name, role
-           from public.users
-           where is_active
-             and (firebase_uid = $1 or lower(coalesce(email, '')) = lower($2))
-           limit 1`,
-          [decoded.uid, decoded.email || '']
-        );
+        let userRow = null;
+        try {
+          userRow = await one(
+            `select id, clinic_id, username, email, full_name, role
+             from public.users
+             where is_active
+               and (firebase_uid = $1 or lower(coalesce(email, '')) = lower($2))
+             limit 1`,
+            [decoded.uid, decoded.email || '']
+          );
+        } catch (dbError) {
+          request.log.warn({ msg: dbError.message }, 'DB user lookup unavailable during auth');
+        }
 
         request.user = {
           sub: userRow?.id || decoded.uid,
           clinicId: userRow?.clinic_id || null,
-          role: userRow?.role || 'medico',
+          role: userRow?.role || decoded.role || (decoded.admin ? 'admin' : 'medico'),
           name: userRow?.full_name || decoded.name || decoded.email || 'Usuario',
           email: decoded.email || userRow?.email,
           firebaseUid: decoded.uid
@@ -80,51 +99,17 @@ app.decorate('authenticate', async (request, reply) => {
   });
 });
 
-app.get('/api/health', async () => ({
+app.get('/healthz', async () => ({
   status: 'ok',
   service: 'historias-medicas-api',
   time: new Date().toISOString()
 }));
 
-await app.register(authRoutes);
-await app.register(patientRoutes);
-await app.register(agendaRoutes);
-await app.register(consultationRoutes);
-await app.register(catalogRoutes);
-await app.register(reportRoutes);
-
-if (process.env.NODE_ENV === 'production') {
-  await app.register(fastifyStatic, {
-    root: resolve(process.cwd(), 'dist'),
-    wildcard: false,
-    index: false,
-    setHeaders(response, path) {
-      if (/\.(?:html|js|css|svg|png|webmanifest)$/.test(path)) {
-        response.setHeader('Cache-Control', path.endsWith('.html')
-          ? 'no-cache'
-          : 'public, max-age=31536000, immutable');
-      }
-    }
-  });
-  app.setNotFoundHandler((request, reply) => {
-    if (request.raw.url?.startsWith('/api/')) {
-      return reply.code(404).send({
-        error: { code: 'not_found', message: 'Ruta no encontrada' }
-      });
-    }
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return reply.code(404).send({
-        error: { code: 'not_found', message: 'Ruta no encontrada' }
-      });
-    }
-    if (request.headers.accept && !request.headers.accept.includes('text/html')) {
-      return reply.code(404).send({
-        error: { code: 'not_found', message: 'Recurso no encontrado' }
-      });
-    }
-    return reply.sendFile('index.html');
-  });
-}
+app.get('/api/health', async () => ({
+  status: 'ok',
+  service: 'historias-medicas-api',
+  time: new Date().toISOString()
+}));
 
 app.setErrorHandler((error, request, reply) => {
   if (error instanceof HttpError) {
@@ -166,18 +151,77 @@ app.setErrorHandler((error, request, reply) => {
   });
 });
 
+await app.register(authRoutes);
+await app.register(patientRoutes);
+await app.register(agendaRoutes);
+await app.register(consultationRoutes);
+await app.register(catalogRoutes);
+await app.register(reportRoutes);
+
+const distRoot = resolve(process.cwd(), 'dist');
+const shouldServeStatic =
+  process.env.NODE_ENV === 'production' ||
+  Boolean(process.env.K_SERVICE) ||
+  process.env.SERVE_STATIC === 'true';
+
+if (shouldServeStatic && existsSync(resolve(distRoot, 'index.html'))) {
+  await app.register(fastifyStatic, {
+    root: distRoot,
+    wildcard: false,
+    index: false,
+    setHeaders(response, path) {
+      if (/\.(?:html|js|css|svg|png|webmanifest)$/.test(path)) {
+        response.setHeader('Cache-Control', path.endsWith('.html')
+          ? 'no-cache'
+          : 'public, max-age=31536000, immutable');
+      }
+    }
+  });
+  app.setNotFoundHandler((request, reply) => {
+    const rawUrl = request.raw.url || '/';
+    const pathname = rawUrl.split('?')[0] || '/';
+
+    if (pathname.startsWith('/api/')) {
+      return reply.code(404).send({
+        error: { code: 'not_found', message: 'Ruta no encontrada' }
+      });
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return reply.code(404).send({
+        error: { code: 'not_found', message: 'Ruta no encontrada' }
+      });
+    }
+    if (pathname !== '/' && pathname !== '/index.html' && /\.[a-z0-9]{1,12}$/i.test(pathname)) {
+      return reply.code(404).send({
+        error: { code: 'not_found', message: 'Recurso no encontrado' }
+      });
+    }
+    return reply.sendFile('index.html');
+  });
+} else {
+  app.get('/', async () => ({
+    status: 'ok',
+    service: 'historias-medicas-api',
+    staticBundle: existsSync(resolve(distRoot, 'index.html')) ? 'available' : 'missing'
+  }));
+}
+
 app.addHook('onClose', async () => {
   await closeDatabase();
 });
 
-const port = Number(process.env.PORT || 8787);
+const parsedPort = Number.parseInt(process.env.PORT ?? '', 10);
+const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 8080;
 const host = process.env.HOST || '0.0.0.0';
 
 await app.listen({ port, host });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, async () => {
-    await app.close();
-    process.exit(0);
+    try {
+      await app.close();
+    } finally {
+      process.exit(0);
+    }
   });
 }

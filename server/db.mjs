@@ -1,88 +1,215 @@
 import './env.mjs';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pg from 'pg';
-import { Connector } from '@google-cloud/cloud-sql-connector';
-import { GoogleAuth } from 'google-auth-library';
+import { HttpError } from './lib.mjs';
 
 const { Pool } = pg;
 
-const connectionString = process.env.DATABASE_URL;
-let connector;
+let activePool = null;
+let activeConnector = null;
+let poolPromise = null;
 
-let pool;
-if (connectionString) {
-  pool = new Pool({
-    connectionString,
-    max: Number(process.env.PG_POOL_MAX || 10),
-    ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined
-  });
-} else {
-  // Local development can use the same Cloud SQL IAM connection as the migration.
-  // DATABASE_URL remains supported for local PostgreSQL or an explicit connection.
-  const serviceAccountPath = resolve(process.cwd(), process.env.FIREBASE_SERVICE_ACCOUNT || 'servicekey.json');
+export function isDatabaseConfigured() {
+  if (process.env.DATABASE_URL) return true;
+  if (process.env.CLOUD_SQL_CONNECTION_NAME || process.env.ENABLE_CLOUD_SQL_IAM === 'true') return true;
+  const serviceAccountPath = resolve(
+    process.cwd(),
+    process.env.FIREBASE_SERVICE_ACCOUNT || 'servicekey.json'
+  );
+  return existsSync(serviceAccountPath);
+}
+
+async function createPool() {
+  const connectionString = process.env.DATABASE_URL;
+
+  if (connectionString) {
+    const directPool = new Pool({
+      connectionString,
+      max: Number(process.env.PG_POOL_MAX || 10),
+      connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 10000),
+      ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined
+    });
+    directPool.on('error', (error) => {
+      console.error('[DB] PostgreSQL pool error:', error.message);
+    });
+    activePool = directPool;
+    return directPool;
+  }
+
+  const serviceAccountPath = resolve(
+    process.cwd(),
+    process.env.FIREBASE_SERVICE_ACCOUNT || 'servicekey.json'
+  );
+  const hasServiceAccountFile = existsSync(serviceAccountPath);
+  const useCloudSqlIam =
+    hasServiceAccountFile ||
+    Boolean(process.env.CLOUD_SQL_CONNECTION_NAME) ||
+    process.env.ENABLE_CLOUD_SQL_IAM === 'true';
+
+  if (!useCloudSqlIam) {
+    throw new HttpError(
+      503,
+      'database_unavailable',
+      'Base de datos PostgreSQL directa no configurada en este entorno'
+    );
+  }
+
+  let localConnector = null;
   try {
-    const serviceAccount = JSON.parse(readFileSync(serviceAccountPath, 'utf8'));
-    connector = new Connector({
-      auth: new GoogleAuth({
+    const [{ Connector }, { GoogleAuth }] = await Promise.all([
+      import('@google-cloud/cloud-sql-connector'),
+      import('google-auth-library')
+    ]);
+
+    let projectId =
+      process.env.FIREBASE_PROJECT_ID ||
+      process.env.GOOGLE_CLOUD_PROJECT ||
+      process.env.GCLOUD_PROJECT ||
+      process.env.VITE_FIREBASE_PROJECT_ID ||
+      'studio-9955473018-e374d';
+    let iamUser = process.env.CLOUD_SQL_USER || '';
+    let auth;
+
+    if (hasServiceAccountFile) {
+      const serviceAccount = JSON.parse(readFileSync(serviceAccountPath, 'utf8'));
+      projectId = serviceAccount.project_id || projectId;
+      iamUser = iamUser || serviceAccount.client_email.replace(/\.gserviceaccount\.com$/, '');
+      auth = new GoogleAuth({
         credentials: serviceAccount,
         scopes: ['https://www.googleapis.com/auth/cloud-platform']
-      })
-    });
-    const instanceConnectionName = `${serviceAccount.project_id}:${process.env.CLOUD_SQL_REGION || 'us-east4'}:${process.env.CLOUD_SQL_INSTANCE || 'studio-9955473018-e374d-service-fdc'}`;
-    const options = await connector.getOptions({
+      });
+    } else {
+      auth = new GoogleAuth({
+        scopes: ['https://www.googleapis.com/auth/cloud-platform']
+      });
+      if (!iamUser) {
+        const credentials = await auth.getCredentials();
+        if (credentials.client_email) {
+          iamUser = credentials.client_email.replace(/\.gserviceaccount\.com$/, '');
+        }
+      }
+    }
+
+    localConnector = new Connector({ auth });
+    const instanceConnectionName =
+      process.env.CLOUD_SQL_CONNECTION_NAME ||
+      `${projectId}:${process.env.CLOUD_SQL_REGION || 'us-east4'}:${process.env.CLOUD_SQL_INSTANCE || 'studio-9955473018-e374d-service-fdc'}`;
+
+    const options = await localConnector.getOptions({
       instanceConnectionName,
       authType: 'IAM',
       ipType: process.env.CLOUD_SQL_IP_TYPE || 'PUBLIC'
     });
-    pool = new Pool({
+
+    const iamPool = new Pool({
       ...options,
-      user: serviceAccount.client_email.replace(/\.gserviceaccount\.com$/, ''),
+      user: iamUser || undefined,
       database: process.env.CLOUD_SQL_DATABASE || 'fdcdb',
       max: Number(process.env.PG_POOL_MAX || 5),
-      connectionTimeoutMillis: 60000
+      connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 15000)
     });
+
+    iamPool.on('error', (error) => {
+      console.error('[DB] PostgreSQL pool error:', error.message);
+    });
+
+    activeConnector = localConnector;
+    activePool = iamPool;
+    return iamPool;
   } catch (error) {
-    connector?.close();
-    console.error(`No se pudo configurar PostgreSQL. Define DATABASE_URL o verifica ${serviceAccountPath} y los permisos de Cloud SQL: ${error.message}`);
-    process.exit(1);
+    localConnector?.close();
+    console.error(
+      `[DB] No se pudo inicializar PostgreSQL bajo demanda: ${error.message}`
+    );
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(
+      503,
+      'database_unavailable',
+      'No se pudo conectar a PostgreSQL en este momento'
+    );
   }
 }
 
-export { pool };
-
-export async function closeDatabase() {
-  await pool.end();
-  connector?.close();
+export async function getPool() {
+  if (activePool) return activePool;
+  if (!poolPromise) {
+    poolPromise = createPool().catch((error) => {
+      poolPromise = null;
+      throw error;
+    });
+  }
+  return poolPromise;
 }
 
-pool.on('error', (error) => {
-  console.error('PostgreSQL pool error', error.message);
-});
+export const pool = {
+  async query(text, params) {
+    const currentPool = await getPool();
+    return currentPool.query(text, params);
+  },
+  async connect() {
+    const currentPool = await getPool();
+    return currentPool.connect();
+  },
+  async end() {
+    await closeDatabase();
+  },
+  on(event, listener) {
+    if (activePool) {
+      activePool.on(event, listener);
+    }
+  }
+};
 
-export function query(text, params = []) {
-  return pool.query(text, params);
+export async function closeDatabase() {
+  const poolToClose = activePool;
+  const connectorToClose = activeConnector;
+  activePool = null;
+  activeConnector = null;
+  poolPromise = null;
+
+  try {
+    if (poolToClose) {
+      await poolToClose.end();
+    }
+  } catch (error) {
+    console.error('[DB] Error cerrando pool PostgreSQL:', error.message);
+  }
+
+  try {
+    connectorToClose?.close();
+  } catch (error) {
+    console.error('[DB] Error cerrando Cloud SQL Connector:', error.message);
+  }
+}
+
+export async function query(text, params = []) {
+  const currentPool = await getPool();
+  return currentPool.query(text, params);
 }
 
 export async function one(text, params = []) {
-  const result = await pool.query(text, params);
+  const currentPool = await getPool();
+  const result = await currentPool.query(text, params);
   return result.rows[0] ?? null;
 }
 
 export async function many(text, params = []) {
-  const result = await pool.query(text, params);
+  const currentPool = await getPool();
+  const result = await currentPool.query(text, params);
   return result.rows;
 }
 
 export async function transaction(callback) {
-  const client = await pool.connect();
+  const currentPool = await getPool();
+  const client = await currentPool.connect();
   try {
     await client.query('begin');
     const result = await callback(client);
     await client.query('commit');
     return result;
   } catch (error) {
-    await client.query('rollback');
+    await client.query('rollback').catch(() => {});
     throw error;
   } finally {
     client.release();

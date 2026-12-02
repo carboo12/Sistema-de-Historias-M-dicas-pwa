@@ -117,21 +117,25 @@ export async function authRoutes(app) {
         throw new HttpError(400, 'validation_error', 'La nueva contraseña debe tener al menos 6 caracteres');
       }
 
-      const adminAuth = getFirebaseAdminAuth();
+      const adminAuth = await getFirebaseAdminAuth();
       let targetUid = request.user?.firebaseUid;
       let targetId = request.user?.sub;
 
       if (!targetUid && targetId) {
-        const u = await one(
-          `select firebase_uid, email from public.users where id::text = $1 or replace(id::text, '-', '') = replace($1, '-', '')`,
-          [targetId]
-        );
-        targetUid = u?.firebase_uid;
-        if (!targetUid && u?.email && adminAuth) {
-          try {
-            const fbUser = await adminAuth.getUserByEmail(u.email);
-            targetUid = fbUser?.uid;
-          } catch {}
+        try {
+          const u = await one(
+            `select firebase_uid, email from public.users where id::text = $1 or replace(id::text, '-', '') = replace($1, '-', '')`,
+            [targetId]
+          );
+          targetUid = u?.firebase_uid;
+          if (!targetUid && u?.email && adminAuth) {
+            try {
+              const fbUser = await adminAuth.getUserByEmail(u.email);
+              targetUid = fbUser?.uid;
+            } catch {}
+          }
+        } catch (dbErr) {
+          request.log.warn({ msg: dbErr.message }, 'DB lookup skipped in change-password');
         }
       }
 
@@ -147,13 +151,17 @@ export async function authRoutes(app) {
       }
 
       if (targetId) {
-        await query(
-          `update public.users
-           set must_change_password = false,
-               updated_at = now()
-           where id::text = $1 or replace(id::text, '-', '') = replace($1, '-', '')`,
-          [targetId]
-        );
+        try {
+          await query(
+            `update public.users
+             set must_change_password = false,
+                 updated_at = now()
+             where id::text = $1 or replace(id::text, '-', '') = replace($1, '-', '')`,
+            [targetId]
+          );
+        } catch (dbErr) {
+          request.log.warn({ msg: dbErr.message }, 'DB update skipped in change-password');
+        }
       }
 
       return { success: true, message: 'Contraseña actualizada con éxito' };
@@ -187,31 +195,35 @@ export async function authRoutes(app) {
           throw new HttpError(400, 'validation_error', 'Se requiere el identificador del usuario o médico');
         }
 
-        const adminAuth = getFirebaseAdminAuth();
+        const adminAuth = await getFirebaseAdminAuth();
         if (!adminAuth) {
           throw new HttpError(500, 'service_unavailable', 'Firebase Admin SDK no está disponible en el servidor');
         }
 
         let targetUser = null;
-        if (userId) {
-          targetUser = await one(
-            `select id, firebase_uid, email, full_name
-             from public.users
-             where id::text = $1
-                or replace(id::text, '-', '') = replace($1, '-', '')
-                or firebase_uid = $1
-                or lower(coalesce(email, '')) = lower($1)
-             limit 1`,
-            [userId]
-          );
-        } else if (firebaseUid) {
-          targetUser = await one(
-            `select id, firebase_uid, email, full_name
-             from public.users
-             where firebase_uid = $1 or lower(coalesce(email, '')) = lower($1)
-             limit 1`,
-            [firebaseUid]
-          );
+        try {
+          if (userId) {
+            targetUser = await one(
+              `select id, firebase_uid, email, full_name
+               from public.users
+               where id::text = $1
+                  or replace(id::text, '-', '') = replace($1, '-', '')
+                  or firebase_uid = $1
+                  or lower(coalesce(email, '')) = lower($1)
+               limit 1`,
+              [userId]
+            );
+          } else if (firebaseUid) {
+            targetUser = await one(
+              `select id, firebase_uid, email, full_name
+               from public.users
+               where firebase_uid = $1 or lower(coalesce(email, '')) = lower($1)
+               limit 1`,
+              [firebaseUid]
+            );
+          }
+        } catch (dbErr) {
+          request.log.warn({ msg: dbErr.message }, 'DB lookup skipped in admin/change-password');
         }
 
         let targetUid = targetUser?.firebase_uid || firebaseUid;
@@ -242,13 +254,17 @@ export async function authRoutes(app) {
         }
 
         if (targetUser?.id) {
-          await query(
-            `update public.users
-             set must_change_password = false,
-                 updated_at = now()
-             where id = $1`,
-            [targetUser.id]
-          );
+          try {
+            await query(
+              `update public.users
+               set must_change_password = false,
+                   updated_at = now()
+               where id = $1`,
+              [targetUser.id]
+            );
+          } catch (dbErr) {
+            request.log.warn({ msg: dbErr.message }, 'DB update skipped in admin/change-password');
+          }
         }
 
         return {
@@ -282,30 +298,35 @@ export async function authRoutes(app) {
           throw new HttpError(400, 'validation_error', 'La nueva contraseña debe tener al menos 6 caracteres');
         }
 
-        const adminAuth = getFirebaseAdminAuth();
+        const adminAuth = await getFirebaseAdminAuth();
         if (!adminAuth) {
           throw new HttpError(500, 'service_unavailable', 'Firebase Admin SDK no está disponible en el servidor');
         }
 
-        let targetUser = await one(
-          `select id, firebase_uid, email, full_name
-           from public.users
-           where id::text = $1
-              or replace(id::text, '-', '') = replace($1, '-', '')
-              or firebase_uid = $1
-              or lower(coalesce(email, '')) = lower($1)
-           limit 1`,
-          [userId]
-        );
-
-        if (!targetUser && firebaseUid) {
+        let targetUser = null;
+        try {
           targetUser = await one(
             `select id, firebase_uid, email, full_name
              from public.users
-             where firebase_uid = $1 or lower(coalesce(email, '')) = lower($1)
+             where id::text = $1
+                or replace(id::text, '-', '') = replace($1, '-', '')
+                or firebase_uid = $1
+                or lower(coalesce(email, '')) = lower($1)
              limit 1`,
-            [firebaseUid]
+            [userId]
           );
+
+          if (!targetUser && firebaseUid) {
+            targetUser = await one(
+              `select id, firebase_uid, email, full_name
+               from public.users
+               where firebase_uid = $1 or lower(coalesce(email, '')) = lower($1)
+               limit 1`,
+              [firebaseUid]
+            );
+          }
+        } catch (dbErr) {
+          request.log.warn({ msg: dbErr.message }, 'DB lookup skipped in doctors/:id/password');
         }
 
         let targetUid = targetUser?.firebase_uid || firebaseUid;
@@ -335,13 +356,17 @@ export async function authRoutes(app) {
         }
 
         if (targetUser?.id) {
-          await query(
-            `update public.users
-             set must_change_password = false,
-                 updated_at = now()
-             where id = $1`,
-            [targetUser.id]
-          );
+          try {
+            await query(
+              `update public.users
+               set must_change_password = false,
+                   updated_at = now()
+               where id = $1`,
+              [targetUser.id]
+            );
+          } catch (dbErr) {
+            request.log.warn({ msg: dbErr.message }, 'DB update skipped in doctors/:id/password');
+          }
         }
 
         return {
