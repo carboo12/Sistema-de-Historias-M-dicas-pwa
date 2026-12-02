@@ -52,6 +52,7 @@ function mapPatient(row) {
     mobile: row.mobile,
     email: row.email,
     occupation: row.occupation,
+    referredBy: row.referred_by ?? row.metadata?.referral ?? null,
     isPrivate: row.is_private,
     photoUrl: row.photo_url,
     allergiesNotes: row.allergies_notes,
@@ -187,12 +188,12 @@ export async function patientRoutes(app) {
              clinic_id, record_number, document_type, document_number, document_verified,
              full_name, first_name, last_name, birth_date, age_override, sex, marital_status,
              phone, mobile, email, address, city, state, country, nationality,
-             occupation, allergies_notes, current_diagnosis_summary, notes, is_private, created_by, doctor_id
+             occupation, referred_by, allergies_notes, current_diagnosis_summary, notes, is_private, created_by, doctor_id
            ) values (
              $1, $2, $3, $4, $5,
              $6, $7, $8, $9, $10, $11, $12,
              $13, $14, $15, $16, $17, $18, $19, $20,
-             $21, $22, $23, $24, $25, $26, $27
+             $21, $22, $23, $24, $25, $26, $27, $28
            ) returning *`,
           [
             request.user.clinicId,
@@ -216,6 +217,7 @@ export async function patientRoutes(app) {
             text(body.country, 120),
             text(body.nationality, 120),
             text(body.occupation, 160),
+            text(body.referredBy, 240),
             text(body.allergiesNotes, 2000),
             text(body.currentDiagnosisSummary, 4000),
             text(body.notes, 2000),
@@ -297,6 +299,7 @@ export async function patientRoutes(app) {
         ['mobile', 'mobile', 40],
         ['email', 'email', 200],
         ['occupation', 'occupation', 160],
+        ['referredBy', 'referred_by', 240],
         ['allergiesNotes', 'allergies_notes', 2000],
         ['currentDiagnosisSummary', 'current_diagnosis_summary', 2000],
         ['suspensionReason', 'suspension_reason', 1000],

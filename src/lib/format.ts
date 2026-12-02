@@ -26,6 +26,17 @@ export function ageFromBirthDate(value: string | null) {
   return age >= 0 ? age : null;
 }
 
+export function patientAge(patient: { ageOverride?: number | null; birthDate?: string | null } | null | undefined) {
+  if (!patient) return null;
+  if (patient.ageOverride !== null && patient.ageOverride !== undefined) return patient.ageOverride;
+  return ageFromBirthDate(patient.birthDate ?? null);
+}
+
+export function patientProfession(patient: { occupation?: string | null } | null | undefined) {
+  const clean = patient?.occupation?.trim();
+  return clean || 'Sin profesión';
+}
+
 export function todayInTimeZone(timeZone: string) {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,

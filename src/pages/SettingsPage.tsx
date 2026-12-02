@@ -17,8 +17,25 @@ import { api } from '../lib/data';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar, Badge, Button, Field, Input, Modal, PasswordInput, Select, Textarea } from '../components/ui';
 import type { DoctorAccount, PrintTemplateType } from '../types';
+import {
+  DEFAULT_PRINT_TEMPLATE,
+  PRINT_TEMPLATE_OPTIONS,
+  normalizePrintTemplate,
+  printTemplateBadge
+} from '../lib/print-template';
 
 const STORAGE_KEY = 'historias-medicas:clinic-preferences:v1';
+
+function templateBadgeClass(value?: string | null, professionalName?: string | null): string {
+  const template = normalizePrintTemplate(value, professionalName);
+  if (template === 'PRINCIPAL_DRX') {
+    return 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-200';
+  }
+  if (template === 'MEDICO_PERSONALIZADO') {
+    return 'bg-blue-100 text-blue-800 ring-1 ring-inset ring-blue-200';
+  }
+  return 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200';
+}
 
 interface ClinicPreferences {
   clinicName: string;
@@ -83,7 +100,10 @@ export function SettingsPage() {
   const [profileFullName, setProfileFullName] = useState(user?.profile?.fullName ?? user?.fullName ?? '');
   const [profileSpecialties, setProfileSpecialties] = useState(user?.profile?.specialties ?? '');
   const [profileTemplate, setProfileTemplate] = useState<PrintTemplateType>(
-    user?.profile?.templateType ?? 'GENERICA_MEDICO'
+    normalizePrintTemplate(
+      user?.profile?.templateType,
+      user?.profile?.fullName ?? user?.fullName
+    )
   );
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileNotice, setProfileNotice] = useState(false);
@@ -93,7 +113,7 @@ export function SettingsPage() {
     if (user?.profile) {
       setProfileFullName(user.profile.fullName);
       setProfileSpecialties(user.profile.specialties);
-      setProfileTemplate(user.profile.templateType);
+      setProfileTemplate(normalizePrintTemplate(user.profile.templateType, user.profile.fullName));
     } else if (user) {
       setProfileFullName(user.fullName);
     }
@@ -170,7 +190,7 @@ export function SettingsPage() {
   const [createPassword, setCreatePassword] = useState('');
   const [createFullName, setCreateFullName] = useState('');
   const [createSpecialties, setCreateSpecialties] = useState('');
-  const [createTemplate, setCreateTemplate] = useState<PrintTemplateType>('GENERICA_MEDICO');
+  const [createTemplate, setCreateTemplate] = useState<PrintTemplateType>(DEFAULT_PRINT_TEMPLATE);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createSuccessNotice, setCreateSuccessNotice] = useState<string | null>(null);
@@ -201,7 +221,7 @@ export function SettingsPage() {
       setCreatePassword('');
       setCreateFullName('');
       setCreateSpecialties('');
-      setCreateTemplate('GENERICA_MEDICO');
+      setCreateTemplate(DEFAULT_PRINT_TEMPLATE);
       setCreateSuccessNotice(`Médico ${createFullName} registrado con éxito.`);
       setTimeout(() => setCreateSuccessNotice(null), 5000);
     } catch (err: any) {
@@ -216,7 +236,7 @@ export function SettingsPage() {
   const [editingDoctor, setEditingDoctor] = useState<DoctorAccount | null>(null);
   const [editFullName, setEditFullName] = useState('');
   const [editSpecialties, setEditSpecialties] = useState('');
-  const [editTemplate, setEditTemplate] = useState<PrintTemplateType>('GENERICA_MEDICO');
+  const [editTemplate, setEditTemplate] = useState<PrintTemplateType>(DEFAULT_PRINT_TEMPLATE);
   const [editPassword, setEditPassword] = useState('');
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -225,7 +245,7 @@ export function SettingsPage() {
     setEditingDoctor(doc);
     setEditFullName(doc.fullName);
     setEditSpecialties(doc.specialties);
-    setEditTemplate(doc.templateType);
+    setEditTemplate(normalizePrintTemplate(doc.templateType, doc.fullName));
     setEditPassword('');
     setEditError(null);
     setEditModalOpen(true);
@@ -400,18 +420,20 @@ export function SettingsPage() {
                 >
                   <Select
                     value={profileTemplate}
-                    disabled={!isAdmin && profileTemplate === 'PRINCIPAL_DRX'}
                     onChange={(e) => {
                       setProfileNotice(false);
                       setProfileTemplate(e.target.value as PrintTemplateType);
                     }}
                   >
-                    <option value="GENERICA_MEDICO">
-                      Plantilla Genérica Médica (Sin logo ni marca de agua DRX 9000 - Diseño limpio institucional)
-                    </option>
-                    <option value="PRINCIPAL_DRX">
-                      Plantilla Ortho Spine Center (Dr. Jhaxel Ameed García Rizo - Logo + Marca de agua DRX 9000)
-                    </option>
+                    {PRINT_TEMPLATE_OPTIONS.map((option) => (
+                      <option
+                        key={option.value}
+                        value={option.value}
+                        disabled={!isAdmin && option.value === 'PRINCIPAL_DRX'}
+                      >
+                        {option.label}
+                      </option>
+                    ))}
                   </Select>
                 </Field>
               </div>
@@ -516,6 +538,11 @@ export function SettingsPage() {
               icon={<UserPlus className="h-4 w-4" />}
               onClick={() => {
                 setCreateError(null);
+                setCreateEmail('');
+                setCreatePassword('');
+                setCreateFullName('');
+                setCreateSpecialties('');
+                setCreateTemplate(DEFAULT_PRINT_TEMPLATE);
                 setCreateModalOpen(true);
               }}
             >
@@ -558,15 +585,9 @@ export function SettingsPage() {
                           </p>
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap">
-                          {doc.templateType === 'PRINCIPAL_DRX' ? (
-                            <Badge className="bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-200">
-                              Ortho Spine / DRX 9000
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-blue-100 text-blue-800 ring-1 ring-inset ring-blue-200">
-                              Genérica Médica
-                            </Badge>
-                          )}
+                          <Badge className={templateBadgeClass(doc.templateType, doc.fullName)}>
+                            {printTemplateBadge(doc.templateType, doc.fullName)}
+                          </Badge>
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap">
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
@@ -803,12 +824,12 @@ export function SettingsPage() {
               value={createTemplate}
               onChange={(e) => setCreateTemplate(e.target.value as PrintTemplateType)}
             >
-              <option value="GENERICA_MEDICO">
-                GENERICA_MEDICO (Recomendada: sin logo ni marca de agua DRX 9000)
-              </option>
-              <option value="PRINCIPAL_DRX">
-                PRINCIPAL_DRX (Solo Dr. Jhaxel Ameed García Rizo - DRX 9000)
-              </option>
+              {PRINT_TEMPLATE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                  {option.value === DEFAULT_PRINT_TEMPLATE ? ' — Predeterminada' : ''}
+                </option>
+              ))}
             </Select>
           </Field>
         </form>
@@ -873,12 +894,12 @@ export function SettingsPage() {
               value={editTemplate}
               onChange={(e) => setEditTemplate(e.target.value as PrintTemplateType)}
             >
-              <option value="GENERICA_MEDICO">
-                GENERICA_MEDICO (Sin logo ni marca de agua DRX 9000)
-              </option>
-              <option value="PRINCIPAL_DRX">
-                PRINCIPAL_DRX (Dr. Jhaxel Ameed García Rizo - DRX 9000)
-              </option>
+              {PRINT_TEMPLATE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                  {option.value === DEFAULT_PRINT_TEMPLATE ? ' — Predeterminada' : ''}
+                </option>
+              ))}
             </Select>
           </Field>
 

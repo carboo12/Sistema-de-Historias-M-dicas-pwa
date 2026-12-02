@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
   firebase_uid text UNIQUE,
   full_name text NOT NULL,
   specialties text NOT NULL DEFAULT '',
-  template_type text NOT NULL DEFAULT 'GENERICA_MEDICO' CHECK (template_type IN ('PRINCIPAL_DRX', 'GENERICA_MEDICO')),
+  template_type text NOT NULL DEFAULT 'ORTHO_SPINE_GENERICA' CHECK (template_type IN ('PRINCIPAL_DRX', 'MEDICO_PERSONALIZADO', 'ORTHO_SPINE_GENERICA', 'GENERICA_MEDICO')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

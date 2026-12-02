@@ -14,7 +14,8 @@ import {
 } from '@historias/dataconnect';
 import { QueryFetchPolicy } from 'firebase/data-connect';
 import { ApiError } from '../../lib/api';
-import type { Role, User, PrintTemplateType } from '../../types';
+import type { Role, User } from '../../types';
+import { normalizePrintTemplate } from '../../lib/print-template';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { requireFirebase, firebaseConfig } from './client';
 
@@ -69,7 +70,10 @@ function mapSession(record: SessionRecord): User {
           id: record.userProfile_on_user.id,
           fullName: record.userProfile_on_user.fullName,
           specialties: record.userProfile_on_user.specialties,
-          templateType: (record.userProfile_on_user.templateType as PrintTemplateType) || 'GENERICA_MEDICO'
+          templateType: normalizePrintTemplate(
+            record.userProfile_on_user.templateType,
+            record.userProfile_on_user.fullName
+          )
         }
       : null
   };

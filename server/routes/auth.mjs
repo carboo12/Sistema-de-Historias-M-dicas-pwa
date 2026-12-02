@@ -1,5 +1,6 @@
-import { query, one } from '../db.mjs';
-import { HttpError, text } from '../lib.mjs';
+import { randomUUID } from 'node:crypto';
+import { many, query, one, transaction } from '../db.mjs';
+import { HttpError, requiredText, text, uuid } from '../lib.mjs';
 import { getFirebaseAdminAuth } from '../firebase-admin.mjs';
 
 export const SESSION_COOKIE = 'hm_session';
@@ -92,17 +93,158 @@ export async function authRoutes(app) {
          u.id, u.clinic_id, u.username, u.email, u.full_name, u.role,
          u.must_change_password,
          c.name as clinic_name, c.timezone, c.currency,
-         p.id as professional_id
+         p.id as professional_id,
+         up.id as profile_id, up.full_name as profile_full_name, up.specialties as profile_specialties, up.template_type as profile_template_type
        from public.users u
        join public.clinics c on c.id = u.clinic_id
        left join public.professionals p on p.user_id = u.id
+       left join public.user_profiles up on up.user_id = u.id
        where u.id = $1 and u.is_active`,
       [request.user.sub]
     );
 
     if (!row) throw new HttpError(401, 'unauthorized', 'Sesión no válida');
-    return { user: publicUser(row) };
+    return {
+      user: {
+        ...publicUser(row),
+        profile: row.profile_id
+          ? {
+              id: row.profile_id,
+              fullName: row.profile_full_name,
+              specialties: row.profile_specialties ?? '',
+              templateType: row.profile_template_type || 'ORTHO_SPINE_GENERICA'
+            }
+          : null
+      }
+    };
   });
+
+  app.get(
+    '/api/doctors',
+    { preHandler: [app.authenticate, requireRole('admin')] },
+    async () => {
+      const rows = await many(
+        `select
+           up.id, up.user_id, up.firebase_uid, up.full_name, up.specialties, up.template_type, up.created_at,
+           u.email, u.username, u.is_active, u.role
+         from public.user_profiles up
+         left join public.users u on u.id = up.user_id
+         order by up.created_at asc`
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        userId: row.user_id ?? '',
+        firebaseUid: row.firebase_uid ?? '',
+        fullName: row.full_name,
+        specialties: row.specialties ?? '',
+        templateType: row.template_type || 'ORTHO_SPINE_GENERICA',
+        createdAt: row.created_at,
+        email: row.email ?? null,
+        username: row.username ?? '',
+        isActive: row.is_active ?? true,
+        role: row.role ?? 'medico'
+      }));
+    }
+  );
+
+  app.post(
+    '/api/doctors',
+    { preHandler: [app.authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      const body = request.body ?? {};
+      const email = requiredText(body.email, 'Correo electrónico', 200).toLowerCase();
+      const password = requiredText(body.password, 'Contraseña', 500);
+      if (password.length < 6) {
+        throw new HttpError(400, 'validation_error', 'La contraseña debe tener al menos 6 caracteres');
+      }
+      const fullName = requiredText(body.fullName, 'Nombre completo', 240);
+      const specialties = text(body.specialties, 4000) ?? '';
+      const allowedTemplates = ['PRINCIPAL_DRX', 'MEDICO_PERSONALIZADO', 'ORTHO_SPINE_GENERICA'];
+      const templateType = allowedTemplates.includes(body.templateType)
+        ? body.templateType
+        : 'ORTHO_SPINE_GENERICA';
+
+      const adminAuth = await getFirebaseAdminAuth();
+      let firebaseUid = null;
+      if (adminAuth) {
+        try {
+          const createdFb = await adminAuth.createUser({
+            email,
+            password,
+            displayName: fullName,
+            emailVerified: true
+          });
+          firebaseUid = createdFb.uid;
+        } catch (fbErr) {
+          if (fbErr?.code === 'auth/email-already-exists') {
+            throw new HttpError(409, 'duplicate', 'Ya existe una cuenta registrada con ese correo electrónico');
+          }
+          throw new HttpError(500, 'firebase_auth_error', fbErr.message || 'No se pudo crear la cuenta en Firebase');
+        }
+      }
+
+      const clinic = request.user.clinicId
+        ? { id: request.user.clinicId }
+        : await one('select id from public.clinics order by created_at asc limit 1');
+      if (!clinic?.id) throw new HttpError(400, 'invalid_clinic', 'No se encontró una clínica activa');
+
+      const userId = randomUUID();
+      const professionalId = randomUUID();
+      const profileId = randomUUID();
+
+      await transaction(async (client) => {
+        await client.query(
+          `insert into public.users (
+             id, clinic_id, firebase_uid, username, email, password_hash, full_name, role, permissions, is_active, must_change_password, created_at, updated_at
+           ) values ($1, $2, $3, $4, $5, crypt($6, gen_salt('bf')), $7, 'medico', '{}'::jsonb, true, false, now(), now())`,
+          [userId, clinic.id, firebaseUid, email, email, password, fullName]
+        );
+        await client.query(
+          `insert into public.professionals (
+             id, clinic_id, user_id, full_name, email, is_active, metadata, created_at, updated_at
+           ) values ($1, $2, $3, $4, $5, true, '{}'::jsonb, now(), now())`,
+          [professionalId, clinic.id, userId, fullName, email]
+        );
+        await client.query(
+          `insert into public.user_profiles (
+             id, clinic_id, user_id, firebase_uid, full_name, specialties, template_type, created_at, updated_at
+           ) values ($1, $2, $3, $4, $5, $6, $7, now(), now())`,
+          [profileId, clinic.id, userId, firebaseUid, fullName, specialties, templateType]
+        );
+      });
+
+      return reply.code(201).send({ id: profileId });
+    }
+  );
+
+  app.patch(
+    '/api/doctors/:id/profile',
+    { preHandler: [app.authenticate] },
+    async (request, reply) => {
+      const profileId = uuid(request.params.id, 'perfil');
+      const body = request.body ?? {};
+      const fullName = requiredText(body.fullName, 'Nombre completo', 240);
+      const specialties = text(body.specialties, 4000) ?? '';
+      const allowedTemplates = ['PRINCIPAL_DRX', 'MEDICO_PERSONALIZADO', 'ORTHO_SPINE_GENERICA'];
+      const templateType = allowedTemplates.includes(body.templateType)
+        ? body.templateType
+        : 'ORTHO_SPINE_GENERICA';
+
+      const existing = await one('select id, user_id from public.user_profiles where id = $1', [profileId]);
+      if (!existing) throw new HttpError(404, 'not_found', 'Perfil de médico no encontrado');
+      if (request.user.role !== 'admin' && existing.user_id !== request.user.sub) {
+        throw new HttpError(403, 'forbidden', 'No tienes permiso para editar este perfil');
+      }
+
+      await query(
+        `update public.user_profiles
+         set full_name = $2, specialties = $3, template_type = $4, updated_at = now()
+         where id = $1`,
+        [profileId, fullName, specialties, templateType]
+      );
+      return reply.code(204).send();
+    }
+  );
 
   app.post('/api/auth/logout', async (_request, reply) => {
     reply.clearCookie(SESSION_COOKIE, { path: '/' });

@@ -213,6 +213,7 @@ create table public.patients (
   mobile text,
   email text,
   occupation text,
+  referred_by text,
   employer_id uuid references public.companies(id) on delete set null,
   insurer_id uuid references public.companies(id) on delete set null,
   insurance_policy text,
@@ -234,6 +235,8 @@ create table public.patients (
   search_text text generated always as (
     lower(public.immutable_unaccent(
       coalesce(full_name, '') || ' ' ||
+      coalesce(occupation, '') || ' ' ||
+      coalesce(referred_by, '') || ' ' ||
       coalesce(document_number, '') || ' ' ||
       coalesce(record_number, '')
     ))
@@ -817,7 +820,7 @@ create table if not exists public.user_profiles (
   firebase_uid text unique,
   full_name text not null,
   specialties text not null default '',
-  template_type text not null default 'GENERICA_MEDICO' check (template_type in ('PRINCIPAL_DRX', 'GENERICA_MEDICO')),
+  template_type text not null default 'ORTHO_SPINE_GENERICA' check (template_type in ('PRINCIPAL_DRX', 'MEDICO_PERSONALIZADO', 'ORTHO_SPINE_GENERICA', 'GENERICA_MEDICO')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

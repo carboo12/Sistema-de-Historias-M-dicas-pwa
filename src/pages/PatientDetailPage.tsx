@@ -4,8 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  Briefcase,
   CalendarPlus,
-  Cake,
   ChevronRight,
   ClipboardPlus,
   Clock3,
@@ -19,6 +19,7 @@ import {
   ShieldAlert,
   Stethoscope,
   Trash2,
+  UserCheck,
   UserRound
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
@@ -48,13 +49,12 @@ import { openPrescriptionPrintWindow, renderPrescriptionPrint } from '../lib/pre
 import { cacheOfflinePatientDetail, createOfflineConsultation, getOfflinePatientDetail, isNetworkUnavailable, registerOfflineConsultationSync, saveOfflineConsultation } from '../lib/offline-consultations';
 import type { ConsultationSummary, PatientDetail } from '../types';
 import {
-  ageFromBirthDate,
   consultationStatusLabel,
   formatDate,
-  formatDateOnly,
   formatDateTime,
   formatTime,
-  patientDocument,
+  patientAge,
+  patientProfession,
   sexLabel,
   statusBadgeClass
 } from '../lib/format';
@@ -233,7 +233,7 @@ export function PatientDetailPage() {
   const appointments = detail.data.appointments ?? [];
   // Use the canonical UUID returned by Data Connect, not a potentially stale route value.
   const patientId = patient.id;
-  const age = patient.ageOverride ?? ageFromBirthDate(patient.birthDate);
+  const age = patientAge(patient);
   const draft = consultations.find((consultation) => consultation.status === 'borrador');
 
   function openConsultation() {
@@ -266,10 +266,11 @@ export function PatientDetailPage() {
         patientName: detail.patientName,
         recordNumber: detail.recordNumber,
         consultedAt: detail.consultedAt,
-        professionalName: detail.professionalName,
+        professionalName: user?.profile?.fullName || detail.professionalName,
+        templateType: user?.profile?.templateType,
+        specialtiesMultiline: user?.profile?.specialties,
         items: [],
         legacyText: detail.prescriptionText || legacyText,
-        patientDocument: patientDocument(patient),
         patientBirthDate: detail.birthDate,
         nextVisitAt: detail.nextVisitAt,
         timezone
@@ -392,7 +393,7 @@ export function PatientDetailPage() {
                 {sexLabel(patient.sex)}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Cake className="h-3.5 w-3.5" />
+                <UserRound className="h-3.5 w-3.5" />
                 {age !== null ? `${age} años` : 'Edad no registrada'}
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -400,8 +401,8 @@ export function PatientDetailPage() {
                 {patient.mobile || patient.phone || 'Sin teléfono'}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5" />
-                {patientDocument(patient)}
+                <Briefcase className="h-3.5 w-3.5" />
+                {patientProfession(patient)}
               </span>
             </div>
           </div>
@@ -418,7 +419,7 @@ export function PatientDetailPage() {
         </div>
 
         <div className="grid gap-px bg-line/60 sm:grid-cols-2 lg:grid-cols-4">
-          <InfoCell icon={<Cake className="h-4 w-4" />} label="Nacimiento" value={formatDateOnly(patient.birthDate)} />
+          <InfoCell icon={<UserCheck className="h-4 w-4" />} label="Quién lo refirió" value={patient.referredBy || '—'} />
           <InfoCell icon={<Phone className="h-4 w-4" />} label="Teléfono" value={patient.mobile || patient.phone || '—'} />
           <InfoCell icon={<Mail className="h-4 w-4" />} label="Correo" value={patient.email || '—'} />
           <InfoCell icon={<MapPin className="h-4 w-4" />} label="Ciudad" value={patient.city || patient.address || '—'} />
@@ -551,9 +552,10 @@ export function PatientDetailPage() {
           <section className="card p-5">
             <h2 className="text-sm font-extrabold uppercase tracking-[0.14em] text-ink/45">Datos del paciente</h2>
             <dl className="mt-4 space-y-3 text-sm">
-              <DetailRow label="Documento" value={patientDocument(patient)} />
+              <DetailRow label="Profesión" value={patient.occupation || '—'} />
+              <DetailRow label="Quién lo refirió" value={patient.referredBy || '—'} />
+              <DetailRow label="Edad" value={age !== null ? `${age} años` : '—'} />
               <DetailRow label="Estado civil" value={patient.maritalStatus} />
-              <DetailRow label="Ocupación" value={patient.occupation || '—'} />
               <DetailRow label="Dirección" value={patient.address || '—'} />
               <DetailRow label="Nacionalidad" value={patient.nationality || '—'} />
               <DetailRow label="Tipo de sangre" value={patient.bloodType || '—'} />

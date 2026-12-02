@@ -2,13 +2,34 @@ import { z } from 'zod';
 
 export const patientFormSchema = z.object({
   fullName: z.string().trim().min(1, 'El nombre completo es obligatorio').max(240),
-  documentType: z.enum(['cedula', 'pasaporte', 'ruc', 'nit', 'ssn', 'sin_documento', 'otro']).or(z.literal('')).nullable().optional().transform((value) => value || null),
-  documentNumber: z.string().trim().max(60).optional().transform((value) => value || null),
-  birthDate: z.string().optional().transform((value) => value || null),
-  ageOverride: z.string().optional().transform((value) => value === '' || value === undefined ? null : Number(value)).pipe(z.number().int().min(0, 'La edad no puede ser negativa').max(150, 'La edad debe ser menor de 150 años').nullable()),
+  occupation: z
+    .string()
+    .trim()
+    .max(160, 'La profesión no puede exceder 160 caracteres')
+    .optional()
+    .transform((value) => value || null),
+  referredBy: z
+    .string()
+    .trim()
+    .max(240, 'El campo quién lo refirió no puede exceder 240 caracteres')
+    .optional()
+    .transform((value) => value || null),
+  ageOverride: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value === '' || value === undefined ? null : Number(value)))
+    .pipe(
+      z
+        .number({ message: 'Ingresa una edad numérica válida' })
+        .int('La edad debe ser un número entero')
+        .min(0, 'La edad no puede ser negativa')
+        .max(150, 'La edad debe ser menor o igual a 150 años')
+        .nullable()
+    ),
   sex: z.enum(['U', 'F', 'M', 'X']),
   phone: z.string().max(40),
-  email: z.union([z.literal(''), z.email()]),
+  email: z.union([z.literal(''), z.email('Ingresa un correo electrónico válido')]),
   currentDiagnosisSummary: z.string().max(4000)
 });
 

@@ -45,6 +45,8 @@ query ListPatients($q: String!, $limit: Int!, $offset: Int!) @auth(level: USER) 
           _or: [
             { fullName: { contains: $q } }
             { searchText: { contains: $q } }
+            { occupation: { contains: $q } }
+            { referredBy: { contains: $q } }
             { documentNumber: { contains: $q } }
             { recordNumber: { contains: $q } }
           ]
@@ -80,6 +82,7 @@ query ListPatients($q: String!, $limit: Int!, $offset: Int!) @auth(level: USER) 
     mobile
     email
     occupation
+    referredBy
     isPrivate
     photoUrl
     allergiesNotes
@@ -115,6 +118,8 @@ query CountPatients($q: String!) @auth(level: USER) {
           _or: [
             { fullName: { contains: $q } }
             { searchText: { contains: $q } }
+            { occupation: { contains: $q } }
+            { referredBy: { contains: $q } }
             { documentNumber: { contains: $q } }
             { recordNumber: { contains: $q } }
           ]
@@ -151,7 +156,7 @@ query ListPatientsByTerms($q1: String! = "", $q2: String! = "", $q3: String! = "
     limit: $limit
     offset: $offset
   ) {
-    id recordNumber documentType documentNumber documentVerified fullName firstName lastName birthDate ageOverride birthDateEstimated deceased sex maritalStatus bloodType nationality birthPlace address city state country phone mobile email occupation isPrivate photoUrl allergiesNotes currentDiagnosisSummary isSuspended suspensionReason notes createdAt updatedAt
+    id recordNumber documentType documentNumber documentVerified fullName firstName lastName birthDate ageOverride birthDateEstimated deceased sex maritalStatus bloodType nationality birthPlace address city state country phone mobile email occupation referredBy isPrivate photoUrl allergiesNotes currentDiagnosisSummary isSuspended suspensionReason notes createdAt updatedAt
     appointments_on_patient(where: { status: { in: ["programada", "confirmada", "en_espera"] }, startsAt: { ge_expr: "request.time" } }, orderBy: [{ startsAt: ASC }], limit: 1) { startsAt }
   }
 }
@@ -218,6 +223,7 @@ query GetPatient($id: UUID!) @auth(level: USER) {
     mobile
     email
     occupation
+    referredBy
     isPrivate
     photoUrl
     allergiesNotes
@@ -471,6 +477,9 @@ query GetConsultation($id: UUID!) @auth(level: USER) {
       email
       recordNumber
       birthDate
+      ageOverride
+      occupation
+      referredBy
       sex
       allergiesNotes
     }
@@ -520,7 +529,7 @@ query ListPatientStudies($patientId: UUID!, $limit: Int!, $offset: Int!) @auth(l
 query GetCatalogs @auth(level: USER) {
   users(where: { firebaseUid: { eq_expr: "auth.uid" }, isActive: { eq: true } }) {
     clinic {
-      professionals_on_clinic(where: { isActive: { eq: true } }, orderBy: [{ fullName: ASC }]) {
+      professionals_on_clinic(where: { isActive: { eq: true } }, orderBy: [{ fullName: ASC }], limit: 10000) {
         id
         fullName
         licenseNumber
@@ -589,6 +598,7 @@ query ClinicReports($from: Timestamp!, $to: Timestamp!, $limit: Int!, $offset: I
 query ListDoctors @auth(level: USER, insecureReason: "Directorio de perfiles médicos visible para usuarios autenticados.") {
   userProfiles(
     orderBy: [{ createdAt: ASC }]
+    limit: 10000
   ) {
     id
     userId

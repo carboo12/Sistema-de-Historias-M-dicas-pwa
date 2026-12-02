@@ -3,14 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { api } from '../lib/data';
 import { useDebouncedValue } from '../lib/hooks';
-import { ageFromBirthDate, patientDocument } from '../lib/format';
+import { patientAge, patientProfession } from '../lib/format';
 import type { Patient } from '../types';
 import { Avatar, Input, Spinner } from './ui';
 
 export function PatientPicker({
   value,
   onChange,
-  placeholder = 'Buscar por nombre, cédula o historia…',
+  placeholder = 'Buscar por nombre, profesión o historia…',
   autoFocus = false
 }: {
   value: Patient | null;
@@ -38,14 +38,14 @@ export function PatientPicker({
   }, []);
 
   if (value) {
-    const age = value.ageOverride ?? ageFromBirthDate(value.birthDate);
+    const age = patientAge(value);
     return (
       <div className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3">
         <Avatar name={value.fullName} size="sm" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-ink">{value.fullName}</p>
           <p className="truncate text-xs text-ink/50">
-            {value.recordNumber} · {patientDocument(value)}
+            {value.recordNumber} · {patientProfession(value)}
             {age !== null ? ` · ${age} años` : ''}
           </p>
         </div>
@@ -87,7 +87,7 @@ export function PatientPicker({
         <div className="absolute z-30 mt-2 max-h-72 w-full overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-lift">
           {data?.patients.length ? (
             data.patients.map((patient) => {
-              const age = patient.ageOverride ?? ageFromBirthDate(patient.birthDate);
+              const age = patientAge(patient);
               return (
                 <button
                   key={patient.id}
@@ -102,7 +102,7 @@ export function PatientPicker({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-ink">{patient.fullName}</p>
                     <p className="truncate text-[11px] text-ink/45">
-                      {patient.recordNumber} · {patientDocument(patient)}
+                      {patient.recordNumber} · {patientProfession(patient)}
                       {age !== null ? ` · ${age} años` : ''}
                     </p>
                   </div>

@@ -1,3 +1,4 @@
+import type { PrintTemplateType } from '../types';
 import { openClinicalPrintWindow, renderClinicalTextPrint } from './prescription-print';
 
 export function printConsultation(input: {
@@ -15,7 +16,7 @@ export function printConsultation(input: {
   referralNote?: string | null;
   referralsList?: Array<{ id?: string; specialty?: string; note?: string }>;
   logoUrl?: string;
-  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  templateType?: PrintTemplateType;
   specialtiesMultiline?: string | null;
 }) {
   const target = openClinicalPrintWindow();

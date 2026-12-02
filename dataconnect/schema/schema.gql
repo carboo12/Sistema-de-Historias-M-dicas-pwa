@@ -118,6 +118,7 @@ type Patient @table(name: "patients", key: "id") {
   mobile: String
   email: String
   occupation: String
+  referredBy: String
   isPrivate: Boolean! @default(value: true)
   photoUrl: String
   allergiesNotes: String
@@ -323,7 +324,7 @@ type UserProfile @table(name: "user_profiles", key: "id") {
   firebaseUid: String @unique
   fullName: String!
   specialties: String!
-  templateType: String! @default(value: "GENERICA_MEDICO")
+  templateType: String! @default(value: "ORTHO_SPINE_GENERICA")
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")
 }

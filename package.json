@@ -15,6 +15,7 @@
     "start": "node server/index.mjs",
     "start:static": "node server/static.mjs",
     "seed": "node server/seed.mjs",
+    "seed:doctors": "node scripts/seed-doctors.mjs",
     "migrate:legacy": "node server/migrate-legacy.mjs",
     "firebase:compile": "node scripts/compile-dataconnect.mjs",
     "firebase:sdk": "node scripts/compile-dataconnect.mjs",

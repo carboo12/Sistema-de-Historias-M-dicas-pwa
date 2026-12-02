@@ -503,7 +503,7 @@ export function ConsultationPage() {
   const offlineCopy = detail.data.offlineCopy;
   const renderedForm = form;
   const readOnly = !editingHistorical && (justSigned || consultation.status !== 'borrador');
-  const age = ageFromBirthDate(consultation.birthDate);
+  const age = consultation.ageOverride ?? ageFromBirthDate(consultation.birthDate);
   const localCanSign = consultation.status === 'borrador' && !justSigned && Boolean(renderedForm.evolutionText.trim());
 
   function update<K extends keyof ConsultationForm>(key: K, value: ConsultationForm[K]) {

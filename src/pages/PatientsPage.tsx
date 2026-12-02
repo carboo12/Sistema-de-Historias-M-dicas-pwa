@@ -28,9 +28,9 @@ import {
 } from '../components/ui';
 import { api } from '../lib/data';
 import {
-  ageFromBirthDate,
   formatDate,
-  patientDocument,
+  patientAge,
+  patientProfession,
   sexLabel,
   statusBadgeClass
 } from '../lib/format';
@@ -113,7 +113,7 @@ export function PatientsPage() {
                 setPage(0);
               }}
               className="pl-10 pr-10"
-              placeholder="Buscar por nombre, apellido, cédula o número de historia…"
+              placeholder="Buscar por nombre, apellido, profesión o número de historia…"
               autoComplete="off"
             />
             {q ? (
@@ -151,7 +151,7 @@ export function PatientsPage() {
             title={q ? 'No encontramos coincidencias' : 'Aún no hay pacientes'}
             description={
               q
-                ? 'Prueba con otro nombre, documento o número de historia.'
+                ? 'Prueba con otro nombre, profesión o número de historia.'
                 : 'Crea la primera ficha para comenzar a construir la historia clínica.'
             }
             action={
@@ -175,7 +175,8 @@ export function PatientsPage() {
                 <thead>
                   <tr>
                     <th>Paciente</th>
-                    <th>Documento</th>
+                    <th>Profesión</th>
+                    <th>Quién lo refirió</th>
                     <th>Edad / sexo</th>
                     <th>Contacto</th>
                     <th>Última visita</th>
@@ -185,7 +186,7 @@ export function PatientsPage() {
                 </thead>
                 <tbody>
                   {rows.map((patient) => {
-                    const age = ageFromBirthDate(patient.birthDate);
+                    const age = patientAge(patient);
                     return (
                       <tr
                         key={patient.id}
@@ -206,7 +207,8 @@ export function PatientsPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="text-xs font-semibold text-ink/55">{patientDocument(patient)}</td>
+                        <td className="text-xs font-semibold text-ink/55">{patient.occupation || '—'}</td>
+                        <td className="text-xs font-semibold text-ink/55">{patient.referredBy || '—'}</td>
                         <td className="text-xs font-semibold text-ink/55">
                           {age !== null ? `${age} años` : '—'} · {sexLabel(patient.sex)}
                         </td>
@@ -241,7 +243,7 @@ export function PatientsPage() {
 
           <div className="space-y-3 lg:hidden">
             {rows.map((patient) => {
-              const age = ageFromBirthDate(patient.birthDate);
+              const age = patientAge(patient);
               return (
                 <article key={patient.id} className="card-flat p-4">
                   <div className="flex items-start gap-3">
@@ -252,7 +254,7 @@ export function PatientsPage() {
                         <div className="min-w-0">
                           <p className="truncate text-sm font-extrabold text-ink">{patient.fullName}</p>
                           <p className="mt-0.5 text-[11px] font-semibold text-ink/40">
-                            {patient.recordNumber} · {patientDocument(patient)}
+                            {patient.recordNumber} · {patientProfession(patient)}
                           </p>
                         </div>
                         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-ink/25" />
@@ -262,6 +264,9 @@ export function PatientsPage() {
                           {age !== null ? `${age} años` : 'Edad no registrada'}
                         </Badge>
                         <Badge className="badge-slate">{sexLabel(patient.sex)}</Badge>
+                        {patient.referredBy ? (
+                          <Badge className="badge-slate">Refirió: {patient.referredBy}</Badge>
+                        ) : null}
                         {patient.isSuspended ? <Badge className="badge-red">Suspendido</Badge> : null}
                       </div>
                       <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink/45">

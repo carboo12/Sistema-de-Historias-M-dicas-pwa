@@ -38,6 +38,7 @@ mutation CreatePatient(
   $mobile: String
   $email: String
   $occupation: String
+  $referredBy: String
   $isPrivate: Boolean!
   $allergiesNotes: String
   $currentDiagnosisSummary: String
@@ -82,6 +83,7 @@ mutation CreatePatient(
       mobile: $mobile
       email: $email
       occupation: $occupation
+      referredBy: $referredBy
       isPrivate: $isPrivate
       allergiesNotes: $allergiesNotes
       currentDiagnosisSummary: $currentDiagnosisSummary
@@ -118,6 +120,7 @@ mutation UpdatePatient(
   $mobile: String
   $email: String
   $occupation: String
+  $referredBy: String
   $isPrivate: Boolean!
   $allergiesNotes: String
   $currentDiagnosisSummary: String
@@ -164,6 +167,7 @@ mutation UpdatePatient(
       mobile: $mobile
       email: $email
       occupation: $occupation
+      referredBy: $referredBy
       isPrivate: $isPrivate
       allergiesNotes: $allergiesNotes
       currentDiagnosisSummary: $currentDiagnosisSummary
@@ -199,6 +203,7 @@ mutation UpdatePatientWithClinicContext(
   $mobile: String
   $email: String
   $occupation: String
+  $referredBy: String
   $isPrivate: Boolean!
   $allergiesNotes: String
   $currentDiagnosisSummary: String
@@ -255,6 +260,7 @@ mutation UpdatePatientWithClinicContext(
       mobile: $mobile
       email: $email
       occupation: $occupation
+      referredBy: $referredBy
       isPrivate: $isPrivate
       allergiesNotes: $allergiesNotes
       currentDiagnosisSummary: $currentDiagnosisSummary
@@ -863,7 +869,7 @@ mutation CreateDoctor(
   $fullName: String!
   $firebaseUid: String!
   $specialties: String!
-  $templateType: String! = "GENERICA_MEDICO"
+  $templateType: String! = "ORTHO_SPINE_GENERICA"
 ) @auth(level: USER) @transaction {
   user_update(
     first: {

@@ -1,6 +1,9 @@
 export type Role = 'admin' | 'medico' | 'enfermeria' | 'recepcion' | 'facturacion' | 'solo_lectura';
 
-export type PrintTemplateType = 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+export type PrintTemplateType =
+  | 'PRINCIPAL_DRX'
+  | 'MEDICO_PERSONALIZADO'
+  | 'ORTHO_SPINE_GENERICA';
 
 export interface UserProfileData {
   id: string;
@@ -61,6 +64,7 @@ export interface Patient {
   mobile: string | null;
   email: string | null;
   occupation: string | null;
+  referredBy?: string | null;
   isPrivate: boolean;
   photoUrl: string | null;
   allergiesNotes: string | null;
@@ -118,6 +122,7 @@ export interface Consultation {
   patientEmail: string | null;
   recordNumber: string;
   birthDate: string | null;
+  ageOverride?: number | null;
   sex: string;
   allergiesNotes: string | null;
   professionalId: string;

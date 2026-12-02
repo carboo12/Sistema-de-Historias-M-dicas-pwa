@@ -11,6 +11,7 @@ function mapConsultation(row) {
     patientEmail: row.patient_email ?? null,
     recordNumber: row.record_number,
     birthDate: row.birth_date,
+    ageOverride: row.age_override ?? null,
     sex: row.sex,
     allergiesNotes: row.allergies_notes,
     professionalId: row.professional_id,
@@ -86,7 +87,7 @@ async function loadConsultation(request, id, client = null) {
   const runner = client ?? { query };
   const result = await runner.query(
     `select
-       c.*, p.full_name as patient_name, p.email as patient_email, p.record_number, p.birth_date, p.sex, p.allergies_notes,
+       c.*, p.full_name as patient_name, p.email as patient_email, p.record_number, p.birth_date, p.age_override, p.sex, p.allergies_notes,
        pr.full_name as professional_name
      from public.consultations c
      join public.patients p on p.id = c.patient_id
@@ -393,7 +394,7 @@ export async function consultationRoutes(app) {
 
       const result = await transaction(async (client) => {
         const locked = await client.query(
-          `select c.*, p.full_name as patient_name, p.email as patient_email, p.record_number, p.birth_date, p.sex, p.allergies_notes,
+          `select c.*, p.full_name as patient_name, p.email as patient_email, p.record_number, p.birth_date, p.age_override, p.sex, p.allergies_notes,
                   pr.full_name as professional_name
            from public.consultations c
            join public.patients p on p.id = c.patient_id

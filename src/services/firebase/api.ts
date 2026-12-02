@@ -28,6 +28,7 @@ import {
 } from '@historias/dataconnect';
 import { QueryFetchPolicy } from 'firebase/data-connect';
 import { ApiError } from '../../lib/api';
+import { DEFAULT_PRINT_TEMPLATE, normalizePrintTemplate } from '../../lib/print-template';
 import type {
   AgendaResponse,
   Appointment,
@@ -140,6 +141,7 @@ function mapPatient(record: Record<string, any>): Patient {
     mobile: record.mobile ?? null,
     email: record.email ?? null,
     occupation: record.occupation ?? null,
+    referredBy: record.referredBy ?? record.metadata?.referral ?? null,
     isPrivate: record.isPrivate,
     photoUrl: record.photoUrl ?? null,
     allergiesNotes: record.allergiesNotes ?? null,
@@ -254,6 +256,7 @@ function mapConsultation(record: Record<string, any>): Consultation {
     patientEmail: record.patient.email ?? null,
     recordNumber: record.patient.recordNumber,
     birthDate: record.patient.birthDate ?? null,
+    ageOverride: record.patient.ageOverride ?? null,
     sex: record.patient.sex,
     allergiesNotes: record.patient.allergiesNotes ?? null,
     professionalId: record.professionalId,
@@ -443,7 +446,14 @@ export const firebaseApi = {
         phone: (payload.phone as string | null) ?? null,
         mobile: (payload.mobile as string | null) ?? null,
         email: (payload.email as string | null) ?? null,
-        occupation: (payload.occupation as string | null) ?? null,
+        occupation:
+          payload.occupation == null || !String(payload.occupation).trim()
+            ? null
+            : String(payload.occupation).trim(),
+        referredBy:
+          payload.referredBy == null || !String(payload.referredBy).trim()
+            ? null
+            : String(payload.referredBy).trim(),
         isPrivate: Boolean(payload.isPrivate ?? true),
         allergiesNotes: (payload.allergiesNotes as string | null) ?? null,
         currentDiagnosisSummary: (payload.currentDiagnosisSummary as string | null) ?? null,
@@ -463,6 +473,30 @@ export const firebaseApi = {
       const nextDocumentNumber = payload.documentNumber === undefined
         ? current.documentNumber
         : (payload.documentNumber == null || !String(payload.documentNumber).trim() ? null : String(payload.documentNumber).trim());
+      const nextOccupation =
+        payload.occupation === undefined
+          ? current.occupation
+          : payload.occupation == null || !String(payload.occupation).trim()
+            ? null
+            : String(payload.occupation).trim();
+      const nextReferredBy =
+        payload.referredBy === undefined
+          ? (current.referredBy ?? null)
+          : payload.referredBy == null || !String(payload.referredBy).trim()
+            ? null
+            : String(payload.referredBy).trim();
+      const nextAgeOverride =
+        payload.ageOverride === undefined
+          ? current.ageOverride
+          : payload.ageOverride == null
+            ? null
+            : Number(payload.ageOverride);
+      const nextBirthDate =
+        payload.birthDate !== undefined
+          ? ((payload.birthDate as string | null) || null)
+          : payload.ageOverride === null
+            ? null
+            : current.birthDate;
       const variables = {
         id,
         clinicId,
@@ -472,8 +506,8 @@ export const firebaseApi = {
         fullName,
         firstName: (payload.firstName as string | null) ?? current.firstName ?? parts.firstName,
         lastName: (payload.lastName as string | null) ?? current.lastName ?? parts.lastName,
-        birthDate: (payload.birthDate as string | null) ?? current.birthDate,
-        ageOverride: payload.ageOverride === undefined ? current.ageOverride : (payload.ageOverride == null ? null : Number(payload.ageOverride)),
+        birthDate: nextBirthDate,
+        ageOverride: nextAgeOverride,
         birthDateEstimated: Boolean(payload.birthDateEstimated ?? false),
         sex: String(payload.sex ?? current.sex),
         maritalStatus: String(payload.maritalStatus ?? current.maritalStatus),
@@ -484,14 +518,17 @@ export const firebaseApi = {
         city: (payload.city as string | null) ?? current.city,
         state: (payload.state as string | null) ?? current.state,
         country: (payload.country as string | null) ?? current.country,
-        phone: (payload.phone as string | null) ?? current.phone,
-        mobile: (payload.mobile as string | null) ?? current.mobile,
-        email: (payload.email as string | null) ?? current.email,
-        occupation: (payload.occupation as string | null) ?? current.occupation,
+        phone: payload.phone === undefined ? current.phone : ((payload.phone as string | null) || null),
+        mobile: payload.mobile === undefined ? current.mobile : ((payload.mobile as string | null) || null),
+        email: payload.email === undefined ? current.email : ((payload.email as string | null) || null),
+        occupation: nextOccupation,
+        referredBy: nextReferredBy,
         isPrivate: Boolean(payload.isPrivate ?? current.isPrivate),
         allergiesNotes: (payload.allergiesNotes as string | null) ?? current.allergiesNotes,
         currentDiagnosisSummary:
-          (payload.currentDiagnosisSummary as string | null) ?? current.currentDiagnosisSummary,
+          payload.currentDiagnosisSummary === undefined
+            ? current.currentDiagnosisSummary
+            : ((payload.currentDiagnosisSummary as string | null) || null),
         notes: (payload.notes as string | null) ?? current.notes,
         isSuspended: Boolean(payload.isSuspended ?? current.isSuspended),
         suspensionReason: (payload.suspensionReason as string | null) ?? current.suspensionReason
@@ -939,7 +976,7 @@ export const firebaseApi = {
         firebaseUid: p.firebaseUid ?? '',
         fullName: p.fullName,
         specialties: p.specialties,
-        templateType: (p.templateType as PrintTemplateType) || 'GENERICA_MEDICO',
+        templateType: normalizePrintTemplate(p.templateType, p.fullName),
         createdAt: p.createdAt,
         email: p.user?.email ?? null,
         username: p.user?.username ?? '',
@@ -960,11 +997,12 @@ export const firebaseApi = {
         throw new ApiError('Solo un administrador puede crear cuentas de médicos', 403, 'forbidden');
       }
 
-      const firebaseUid = await createDoctorAuthAccount(params.email, params.password);
+      const normalizedEmail = params.email.trim().toLowerCase();
+      const firebaseUid = await createDoctorAuthAccount(normalizedEmail, params.password);
       const userId = crypto.randomUUID();
       const professionalId = crypto.randomUUID();
       const profileId = crypto.randomUUID();
-      const username = params.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '_');
+      const username = normalizedEmail;
 
       await createDoctor(dc(), {
         clinicId: session.clinicId,
@@ -972,11 +1010,11 @@ export const firebaseApi = {
         professionalId,
         profileId,
         username,
-        email: params.email.trim().toLowerCase(),
+        email: normalizedEmail,
         fullName: params.fullName.trim(),
         firebaseUid,
         specialties: params.specialties.trim(),
-        templateType: params.templateType || 'GENERICA_MEDICO'
+        templateType: params.templateType || DEFAULT_PRINT_TEMPLATE
       });
     },
     async updateProfile(

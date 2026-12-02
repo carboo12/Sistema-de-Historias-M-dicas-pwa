@@ -277,6 +277,7 @@ export interface ListPatientsData {
     mobile?: string | null;
     email?: string | null;
     occupation?: string | null;
+    referredBy?: string | null;
     isPrivate: boolean;
     photoUrl?: string | null;
     allergiesNotes?: string | null;
@@ -546,6 +547,7 @@ export interface ListPatientsByTermsData {
     mobile?: string | null;
     email?: string | null;
     occupation?: string | null;
+    referredBy?: string | null;
     isPrivate: boolean;
     photoUrl?: string | null;
     allergiesNotes?: string | null;
@@ -838,6 +840,7 @@ export interface GetPatientData {
     mobile?: string | null;
     email?: string | null;
     occupation?: string | null;
+    referredBy?: string | null;
     isPrivate: boolean;
     photoUrl?: string | null;
     allergiesNotes?: string | null;
@@ -1419,6 +1422,9 @@ export interface GetConsultationData {
       email?: string | null;
       recordNumber: string;
       birthDate?: DateString | null;
+      ageOverride?: number | null;
+      occupation?: string | null;
+      referredBy?: string | null;
       sex: string;
       allergiesNotes?: string | null;
     };
@@ -2161,6 +2167,7 @@ export interface CreatePatientVariables {
   mobile?: string | null;
   email?: string | null;
   occupation?: string | null;
+  referredBy?: string | null;
   isPrivate: boolean;
   allergiesNotes?: string | null;
   currentDiagnosisSummary?: string | null;
@@ -2212,6 +2219,7 @@ const createPatientVars: CreatePatientVariables = {
   mobile: ..., // optional
   email: ..., // optional
   occupation: ..., // optional
+  referredBy: ..., // optional
   isPrivate: ..., 
   allergiesNotes: ..., // optional
   currentDiagnosisSummary: ..., // optional
@@ -2224,7 +2232,7 @@ const createPatientVars: CreatePatientVariables = {
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await createPatient(createPatientVars);
 // Variables can be defined inline as well.
-const { data } = await createPatient({ clinicId: ..., createdById: ..., recordNumber: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
+const { data } = await createPatient({ clinicId: ..., createdById: ..., recordNumber: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., referredBy: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -2274,6 +2282,7 @@ const createPatientVars: CreatePatientVariables = {
   mobile: ..., // optional
   email: ..., // optional
   occupation: ..., // optional
+  referredBy: ..., // optional
   isPrivate: ..., 
   allergiesNotes: ..., // optional
   currentDiagnosisSummary: ..., // optional
@@ -2285,7 +2294,7 @@ const createPatientVars: CreatePatientVariables = {
 // Call the `createPatientRef()` function to get a reference to the mutation.
 const ref = createPatientRef(createPatientVars);
 // Variables can be defined inline as well.
-const ref = createPatientRef({ clinicId: ..., createdById: ..., recordNumber: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
+const ref = createPatientRef({ clinicId: ..., createdById: ..., recordNumber: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., referredBy: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -2363,6 +2372,7 @@ export interface UpdatePatientVariables {
   mobile?: string | null;
   email?: string | null;
   occupation?: string | null;
+  referredBy?: string | null;
   isPrivate: boolean;
   allergiesNotes?: string | null;
   currentDiagnosisSummary?: string | null;
@@ -2411,6 +2421,7 @@ const updatePatientVars: UpdatePatientVariables = {
   mobile: ..., // optional
   email: ..., // optional
   occupation: ..., // optional
+  referredBy: ..., // optional
   isPrivate: ..., 
   allergiesNotes: ..., // optional
   currentDiagnosisSummary: ..., // optional
@@ -2423,7 +2434,7 @@ const updatePatientVars: UpdatePatientVariables = {
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await updatePatient(updatePatientVars);
 // Variables can be defined inline as well.
-const { data } = await updatePatient({ id: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
+const { data } = await updatePatient({ id: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., referredBy: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -2469,6 +2480,7 @@ const updatePatientVars: UpdatePatientVariables = {
   mobile: ..., // optional
   email: ..., // optional
   occupation: ..., // optional
+  referredBy: ..., // optional
   isPrivate: ..., 
   allergiesNotes: ..., // optional
   currentDiagnosisSummary: ..., // optional
@@ -2480,7 +2492,7 @@ const updatePatientVars: UpdatePatientVariables = {
 // Call the `updatePatientRef()` function to get a reference to the mutation.
 const ref = updatePatientRef(updatePatientVars);
 // Variables can be defined inline as well.
-const ref = updatePatientRef({ id: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
+const ref = updatePatientRef({ id: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., referredBy: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -2557,6 +2569,7 @@ export interface UpdatePatientWithClinicContextVariables {
   mobile?: string | null;
   email?: string | null;
   occupation?: string | null;
+  referredBy?: string | null;
   isPrivate: boolean;
   allergiesNotes?: string | null;
   currentDiagnosisSummary?: string | null;
@@ -2607,6 +2620,7 @@ const updatePatientWithClinicContextVars: UpdatePatientWithClinicContextVariable
   mobile: ..., // optional
   email: ..., // optional
   occupation: ..., // optional
+  referredBy: ..., // optional
   isPrivate: ..., 
   allergiesNotes: ..., // optional
   currentDiagnosisSummary: ..., // optional
@@ -2619,7 +2633,7 @@ const updatePatientWithClinicContextVars: UpdatePatientWithClinicContextVariable
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await updatePatientWithClinicContext(updatePatientWithClinicContextVars);
 // Variables can be defined inline as well.
-const { data } = await updatePatientWithClinicContext({ id: ..., clinicId: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
+const { data } = await updatePatientWithClinicContext({ id: ..., clinicId: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., referredBy: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -2668,6 +2682,7 @@ const updatePatientWithClinicContextVars: UpdatePatientWithClinicContextVariable
   mobile: ..., // optional
   email: ..., // optional
   occupation: ..., // optional
+  referredBy: ..., // optional
   isPrivate: ..., 
   allergiesNotes: ..., // optional
   currentDiagnosisSummary: ..., // optional
@@ -2679,7 +2694,7 @@ const updatePatientWithClinicContextVars: UpdatePatientWithClinicContextVariable
 // Call the `updatePatientWithClinicContextRef()` function to get a reference to the mutation.
 const ref = updatePatientWithClinicContextRef(updatePatientWithClinicContextVars);
 // Variables can be defined inline as well.
-const ref = updatePatientWithClinicContextRef({ id: ..., clinicId: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
+const ref = updatePatientWithClinicContextRef({ id: ..., clinicId: ..., documentType: ..., documentNumber: ..., documentVerified: ..., fullName: ..., firstName: ..., lastName: ..., birthDate: ..., ageOverride: ..., birthDateEstimated: ..., sex: ..., maritalStatus: ..., bloodType: ..., nationality: ..., birthPlace: ..., address: ..., city: ..., state: ..., country: ..., phone: ..., mobile: ..., email: ..., occupation: ..., referredBy: ..., isPrivate: ..., allergiesNotes: ..., currentDiagnosisSummary: ..., notes: ..., isSuspended: ..., suspensionReason: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);

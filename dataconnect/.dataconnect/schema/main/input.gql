@@ -4906,6 +4906,14 @@ input Patient_Data {
   """
   recordNumber_expr: String_Expr @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Patient`.`referredBy` of type `String`
+  """
+  referredBy: String
+  """
+  ✨ `_expr` server value variant of `referredBy` (✨ Generated from Field `Patient`.`referredBy` of type `String`)
+  """
+  referredBy_expr: String_Expr @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Patient`.`religion` of type `String`
   """
   religion: String
@@ -5179,6 +5187,10 @@ input Patient_Filter {
   """
   recordNumber: String_Filter
   """
+  ✨ Generated from Field `Patient`.`referredBy` of type `String`
+  """
+  referredBy: String_Filter
+  """
   ✨ Generated from Field `Patient`.`religion` of type `String`
   """
   religion: String_Filter
@@ -5432,6 +5444,10 @@ input Patient_Having {
   ✨ Generated from Field `Patient`.`recordNumber_count` of type `Int!`
   """
   recordNumber_count: Int_Filter
+  """
+  ✨ Generated from Field `Patient`.`referredBy_count` of type `Int!`
+  """
+  referredBy_count: Int_Filter
   """
   ✨ Generated from Field `Patient`.`religion_count` of type `Int!`
   """
@@ -5724,6 +5740,10 @@ input Patient_Order {
   """
   recordNumber: OrderDirection
   """
+  ✨ Generated from Field `Patient`.`referredBy` of type `String`
+  """
+  referredBy: OrderDirection
+  """
   ✨ Generated from Field `Patient`.`religion` of type `String`
   """
   religion: OrderDirection
@@ -5915,6 +5935,10 @@ input Patient_Order {
   ✨ Generated from Field `Patient`.`recordNumber_count` of type `Int!`
   """
   recordNumber_count: OrderDirection
+  """
+  ✨ Generated from Field `Patient`.`referredBy_count` of type `Int!`
+  """
+  referredBy_count: OrderDirection
   """
   ✨ Generated from Field `Patient`.`religion_count` of type `Int!`
   """

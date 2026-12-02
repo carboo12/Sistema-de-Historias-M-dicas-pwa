@@ -204,6 +204,7 @@ export interface CreatePatientVariables {
   mobile?: string | null;
   email?: string | null;
   occupation?: string | null;
+  referredBy?: string | null;
   isPrivate: boolean;
   allergiesNotes?: string | null;
   currentDiagnosisSummary?: string | null;
@@ -308,6 +309,9 @@ export interface GetConsultationData {
       email?: string | null;
       recordNumber: string;
       birthDate?: DateString | null;
+      ageOverride?: number | null;
+      occupation?: string | null;
+      referredBy?: string | null;
       sex: string;
       allergiesNotes?: string | null;
     };
@@ -362,6 +366,7 @@ export interface GetPatientData {
     mobile?: string | null;
     email?: string | null;
     occupation?: string | null;
+    referredBy?: string | null;
     isPrivate: boolean;
     photoUrl?: string | null;
     allergiesNotes?: string | null;
@@ -613,6 +618,7 @@ export interface ListPatientsByTermsData {
     mobile?: string | null;
     email?: string | null;
     occupation?: string | null;
+    referredBy?: string | null;
     isPrivate: boolean;
     photoUrl?: string | null;
     allergiesNotes?: string | null;
@@ -666,6 +672,7 @@ export interface ListPatientsData {
     mobile?: string | null;
     email?: string | null;
     occupation?: string | null;
+    referredBy?: string | null;
     isPrivate: boolean;
     photoUrl?: string | null;
     allergiesNotes?: string | null;
@@ -927,6 +934,7 @@ export interface UpdatePatientVariables {
   mobile?: string | null;
   email?: string | null;
   occupation?: string | null;
+  referredBy?: string | null;
   isPrivate: boolean;
   allergiesNotes?: string | null;
   currentDiagnosisSummary?: string | null;
@@ -965,6 +973,7 @@ export interface UpdatePatientWithClinicContextVariables {
   mobile?: string | null;
   email?: string | null;
   occupation?: string | null;
+  referredBy?: string | null;
   isPrivate: boolean;
   allergiesNotes?: string | null;
   currentDiagnosisSummary?: string | null;

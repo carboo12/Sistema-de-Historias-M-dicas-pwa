@@ -1,13 +1,8 @@
-import type { Consultation } from '../types';
+import type { Consultation, PrintTemplateType } from '../types';
 import { formatDate, formatDateOnly } from './format';
+import { normalizePrintTemplate, OFFICIAL_DOCTOR_NAME } from './print-template';
 
-const OFFICIAL_DOCTOR = 'Dr. Jhaxel Ameed García Rizo';
-
-function isOfficialDoctor(name?: string | null): boolean {
-  if (!name || !name.trim()) return true;
-  const clean = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return clean.includes('jhaxel') || clean.includes('ameed');
-}
+const OFFICIAL_DOCTOR = OFFICIAL_DOCTOR_NAME;
 
 export function openClinicalPrintWindow() {
   const target = window.open('', '_blank', 'width=900,height=900');
@@ -29,7 +24,7 @@ export interface ClinicalTextPrintInput {
   content?: string;
   sections?: Array<{ title: string; content: string }>;
   logoUrl?: string;
-  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  templateType?: PrintTemplateType;
   specialtiesMultiline?: string | null;
 }
 
@@ -43,7 +38,7 @@ export interface EvolutionPrintInput {
   timezone?: string;
   evolutionText: string;
   logoUrl?: string;
-  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  templateType?: PrintTemplateType;
   specialtiesMultiline?: string | null;
 }
 
@@ -60,7 +55,7 @@ export interface PrescriptionPrintInput {
   timezone?: string;
   logoUrl?: string;
   nextVisitAt?: string | null;
-  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  templateType?: PrintTemplateType;
   specialtiesMultiline?: string | null;
 }
 
@@ -75,7 +70,7 @@ export interface ReferralPrintInput {
   nextVisitAt?: string | null;
   timezone?: string;
   logoUrl?: string;
-  templateType?: 'PRINCIPAL_DRX' | 'GENERICA_MEDICO';
+  templateType?: PrintTemplateType;
   specialtiesMultiline?: string | null;
 }
 
@@ -114,12 +109,17 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
     : '__________';
   const logoUrl = escapeHtml(input.logoUrl ?? `${window.location.origin}/logo-orthospine.png`);
 
-  const isOfficial = input.templateType
-    ? input.templateType === 'PRINCIPAL_DRX'
-    : isOfficialDoctor(input.professionalName);
+  const templateKind = normalizePrintTemplate(input.templateType, input.professionalName);
+  const isOfficial = templateKind === 'PRINCIPAL_DRX';
+  const isInstitutional = templateKind === 'ORTHO_SPINE_GENERICA';
+  const isPersonalized = templateKind === 'MEDICO_PERSONALIZADO';
   const doctorName = isOfficial ? OFFICIAL_DOCTOR : (input.professionalName?.trim() || 'Médico Tratante');
   const doctorSpecialty = input.specialtyName?.trim() || 'Médico Especialista';
-  const clinicName = input.clinicName?.trim() || 'ORTHO SPINE CENTER';
+  const rawClinicName = input.clinicName?.trim() || '';
+  const clinicName =
+    !rawClinicName || rawClinicName.toLowerCase() === 'clínica' || rawClinicName.toLowerCase() === 'clinica'
+      ? 'ORTHO SPINE CENTER'
+      : rawClinicName;
   const watermarkUrl = isOfficial ? `${window.location.origin}/drx9000-watermark.png` : '';
 
   const genericSpecialties = (input.specialtiesMultiline || input.specialtyName || '')
@@ -132,30 +132,34 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
        <p class="specialty">Cirujano de Columna Vertebral<br>Ortopedista y Traumatólogo</p>
        <p class="subspecialty">Cirugía Mínimamente Invasiva de Columna / Alta Especialidad en Cirugía de Columna Vertebral</p>
        <p class="training">(INR / MÉXICO, STANFORD UNIVERSITY, / UMASS MEMORIAL MEDICAL CENTER, USA)</p>`
-    : `<h1 class="doctor-name">${escapeHtml(doctorName)}</h1>
-       ${genericSpecialties.length > 0 ? genericSpecialties.map((spec) => `<p class="specialty">${escapeHtml(spec)}</p>`).join('') : `<p class="specialty">${escapeHtml(doctorSpecialty)}</p>`}`;
+    : isPersonalized
+      ? `<h1 class="doctor-name">${escapeHtml(doctorName)}</h1>
+       ${genericSpecialties.length > 0 ? genericSpecialties.map((spec) => `<p class="specialty">${escapeHtml(spec)}</p>`).join('') : `<p class="specialty">${escapeHtml(doctorSpecialty)}</p>`}`
+      : '';
 
-  const signatureHtml = isOfficial
+  const signatureHtml = isInstitutional
     ? `<div class="signature-space"></div>
+       <div class="signature-line">
+         <p class="signature-label">Firma y sello del médico</p>
+       </div>`
+    : isOfficial
+      ? `<div class="signature-space"></div>
        <div class="signature-line">
          <p class="signature-label">Firma y sello del médico</p>
          <p class="signature-name">${OFFICIAL_DOCTOR}</p>
        </div>`
-    : `<div class="signature-space"></div>
+      : `<div class="signature-space"></div>
        <div class="signature-line">
          <p class="signature-label">Firma y sello del médico</p>
          <p class="signature-name">${escapeHtml(doctorName)}</p>
          ${genericSpecialties[0] ? `<p class="signature-spec">${escapeHtml(genericSpecialties[0])}</p>` : `<p class="signature-spec">${escapeHtml(doctorSpecialty)}</p>`}
        </div>`;
 
-  const contactHtml = isOfficial
-    ? `<div class="next-visit"><span class="next-label">Próxima cita:</span><span class="next-value">${nextVisit}</span></div>
+  const contactHtml = `<div class="next-visit"><span class="next-label">Próxima cita:</span><span class="next-value">${nextVisit}</span></div>
        <p>Dirección: Semáforos de Plaza el Sol 1c. al Sur y 1 c. abajo, Los Robles.</p>
        <p>Managua - Nicaragua. Tels.: 22524048 • 85464804</p>
        <p>www.orthospinecenternicaragua.com</p>
-       <p>clinica@orthospinecenternicaragua.com</p>`
-    : `<div class="next-visit"><span class="next-label">Próxima cita:</span><span class="next-value">${nextVisit}</span></div>
-       <p>Atención médica profesional y personalizada.</p>`;
+       <p>clinica@orthospinecenternicaragua.com</p>`;
 
   const content = input.sections?.length
     ? input.sections
@@ -203,17 +207,25 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  .header.header-generic {
+  .header.header-institutional {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    min-height: 28mm;
+    min-height: 34mm;
     border-bottom: .25mm solid #cbd5e1;
-    padding-bottom: 2.5mm;
+    padding-bottom: 3mm;
   }
-  .header.header-generic .logo { display: none !important; }
+  .header.header-institutional .logo { width: 56mm; }
+  .institutional-name {
+    color: #333;
+    font-size: 10pt;
+    font-weight: 700;
+    letter-spacing: .12em;
+    margin: 2.5mm 0 0;
+    text-transform: uppercase;
+  }
   .logo { display: block; width: 42mm; height: auto; object-fit: contain; }
   .doctor { text-align: center; }
   .doctor-generic { width: 100%; text-align: center; }
@@ -350,8 +362,9 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
       overflow: visible;
     }
     .sheet {
+      display: block;
       height: auto;
-      min-height: 100%;
+      min-height: 0;
       max-height: none !important;
       overflow: visible !important;
       page-break-inside: auto !important;
@@ -384,18 +397,18 @@ export function renderClinicalTextPrint(target: Window, input: ClinicalTextPrint
     .print-footer {
       page-break-inside: avoid !important;
       break-inside: avoid !important;
-      margin-top: auto;
+      margin-top: 8mm;
     }
   }
 </style>
 </head>
 <body>
   <article class="sheet">
-    <header class="header ${isOfficial ? '' : 'header-generic'}">
-      ${isOfficial ? `<img class="logo" src="${logoUrl}" alt="${escapeHtml(clinicName)}">` : ''}
-      <div class="doctor ${isOfficial ? '' : 'doctor-generic'}">
-        ${headerDoctorHtml}
-      </div>
+    <header class="header ${isInstitutional ? 'header-institutional' : ''}">
+      <img class="logo" src="${logoUrl}" alt="${escapeHtml(clinicName)}">
+      ${isInstitutional
+        ? `<p class="institutional-name">${escapeHtml(clinicName)}</p>`
+        : `<div class="doctor">${headerDoctorHtml}</div>`}
     </header>
 
     <section class="patient-row" aria-label="Datos del paciente">

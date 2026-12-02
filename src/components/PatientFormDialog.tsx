@@ -4,7 +4,7 @@ import { UserPlus } from 'lucide-react';
 import { api, ApiError } from '../lib/data';
 import type { Patient, PatientDetail } from '../types';
 import { Button, Field, Input, Modal, Select, Textarea } from './ui';
-import { ageFromBirthDate } from '../lib/format';
+import { patientAge } from '../lib/format';
 import { patientFormSchema } from '../lib/form-validation';
 
 export function PatientFormDialog({
@@ -20,11 +20,9 @@ export function PatientFormDialog({
 }) {
   const queryClient = useQueryClient();
   const [fullName, setFullName] = useState('');
-  const [documentType, setDocumentType] = useState('');
-  const [documentNumber, setDocumentNumber] = useState('');
-  const [birthDate, setBirthDate] = useState('');
+  const [occupation, setOccupation] = useState('');
+  const [referredBy, setReferredBy] = useState('');
   const [age, setAge] = useState('');
-  const [ageManuallyEdited, setAgeManuallyEdited] = useState(false);
   const [sex, setSex] = useState('U');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -34,11 +32,10 @@ export function PatientFormDialog({
   useEffect(() => {
     if (!open) return;
     setFullName(patient?.fullName ?? '');
-    setDocumentType(patient?.documentType ?? '');
-    setDocumentNumber(patient?.documentNumber ?? '');
-    setBirthDate(patient?.birthDate?.slice(0, 10) ?? '');
-    setAge(String(patient?.ageOverride ?? ageFromBirthDate(patient?.birthDate ?? null) ?? ''));
-    setAgeManuallyEdited(patient?.ageOverride != null);
+    setOccupation(patient?.occupation ?? '');
+    setReferredBy(patient?.referredBy ?? '');
+    const initialAge = patientAge(patient);
+    setAge(initialAge !== null ? String(initialAge) : '');
     setSex(patient?.sex ?? 'U');
     setPhone(patient?.phone ?? '');
     setEmail(patient?.email ?? '');
@@ -67,15 +64,15 @@ export function PatientFormDialog({
         phone: payload.phone || null,
         mobile: payload.phone || null,
         email: payload.email || null,
-        birthDate: payload.birthDate || null,
+        occupation: payload.occupation || null,
+        referredBy: payload.referredBy || null,
+        birthDate: payload.ageOverride === null ? null : patient.birthDate,
         ageOverride: payload.ageOverride == null ? null : Number(payload.ageOverride),
-        documentType: payload.documentType || null,
-        documentNumber: payload.documentNumber || null,
         currentDiagnosisSummary: payload.currentDiagnosisSummary || null,
         updatedAt: new Date().toISOString()
       };
       const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
-      const text = normalize([optimistic.fullName, optimistic.documentNumber, optimistic.recordNumber].filter(Boolean).join(' '));
+      const text = normalize([optimistic.fullName, optimistic.occupation, optimistic.referredBy, optimistic.documentNumber, optimistic.recordNumber].filter(Boolean).join(' '));
       for (const [queryKey, cached] of snapshots) {
         if (!cached) continue;
         const search = normalize(String(queryKey[1] ?? '').trim());
@@ -93,6 +90,8 @@ export function PatientFormDialog({
       const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
       const patientText = normalize([
         response.patient.fullName,
+        response.patient.occupation,
+        response.patient.referredBy,
         response.patient.documentNumber,
         response.patient.recordNumber
       ].filter(Boolean).join(' '));
@@ -145,8 +144,14 @@ export function PatientFormDialog({
     event.preventDefault();
     setError(null);
     const parsed = patientFormSchema.safeParse({
-      fullName, documentType, documentNumber, birthDate, ageOverride: ageManuallyEdited ? age : '',
-      sex, phone, email, currentDiagnosisSummary: conditions
+      fullName,
+      occupation,
+      referredBy,
+      ageOverride: age,
+      sex,
+      phone,
+      email,
+      currentDiagnosisSummary: conditions
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Revisa los datos del paciente');
@@ -184,45 +189,34 @@ export function PatientFormDialog({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Tipo de documento">
-            <Select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
-              <option value="">Sin especificar</option>
-              <option value="cedula">Cédula</option>
-              <option value="pasaporte">Pasaporte</option>
-              <option value="ruc">RUC</option>
-              <option value="nit">NIT</option>
-              <option value="ssn">SSN</option>
-              <option value="sin_documento">Sin documento</option>
-              <option value="otro">Otro</option>
-            </Select>
-          </Field>
-          <Field label="Número de documento">
+          <Field label="Profesión">
             <Input
-              value={documentNumber}
-              onChange={(event) => setDocumentNumber(event.target.value)}
-              placeholder="Ej. 001-120488-0001A"
+              value={occupation}
+              onChange={(event) => setOccupation(event.target.value)}
+              placeholder="Ej. Ingeniero, Comerciante, Docente, Ama de casa"
+            />
+          </Field>
+          <Field label="Quién lo refirió">
+            <Input
+              value={referredBy}
+              onChange={(event) => setReferredBy(event.target.value)}
+              placeholder="Ej. Dr. Pérez, familiar o recomendación"
             />
           </Field>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Fecha de nacimiento">
-            <Input type="date" value={birthDate} onChange={(event) => {
-              const value = event.target.value;
-              setBirthDate(value);
-              setAge(String(ageFromBirthDate(value || null) ?? ''));
-              setAgeManuallyEdited(false);
-            }} />
+          <Field label="Edad">
+            <Input
+              type="number"
+              min={0}
+              max={150}
+              step={1}
+              value={age}
+              onChange={(event) => setAge(event.target.value)}
+              placeholder="Años"
+            />
           </Field>
-          <Field label="Edad" hint="Se calcula con la fecha de nacimiento; puedes ajustarla manualmente.">
-            <Input type="number" min={0} max={150} step={1} value={age} onChange={(event) => {
-              setAge(event.target.value);
-              setAgeManuallyEdited(true);
-            }} placeholder="Años" />
-          </Field>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Sexo">
             <Select value={sex} onChange={(event) => setSex(event.target.value)}>
               <option value="U">Sin especificar</option>
