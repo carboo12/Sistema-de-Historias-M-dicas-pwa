@@ -169,11 +169,21 @@ if (shouldServeStatic && existsSync(resolve(distRoot, 'index.html'))) {
     root: distRoot,
     wildcard: false,
     index: false,
-    setHeaders(response, path) {
-      if (/\.(?:html|js|css|svg|png|webmanifest)$/.test(path)) {
-        response.setHeader('Cache-Control', path.endsWith('.html')
-          ? 'no-cache'
-          : 'public, max-age=31536000, immutable');
+    setHeaders(response, filePath) {
+      const normalized = filePath.replace(/\\/g, '/');
+      if (
+        normalized.endsWith('.html') ||
+        normalized.endsWith('/sw.js') ||
+        normalized.endsWith('/registerSW.js') ||
+        normalized.endsWith('/manifest.webmanifest')
+      ) {
+        response.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        response.setHeader('Pragma', 'no-cache');
+        response.setHeader('Expires', '0');
+        return;
+      }
+      if (normalized.includes('/assets/') && /\.(?:js|css|svg|png|woff2)$/.test(normalized)) {
+        response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       }
     }
   });

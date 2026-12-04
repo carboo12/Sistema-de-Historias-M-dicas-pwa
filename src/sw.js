@@ -1,12 +1,29 @@
 import { clientsClaim } from 'workbox-core';
-import { precacheAndRoute } from 'workbox-precaching';
+import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { createHandlerBoundToURL } from 'workbox-precaching';
 import { NetworkOnly } from 'workbox-strategies';
 
 self.skipWaiting();
 clientsClaim();
+cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    await self.clients.claim();
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      client.postMessage({ type: 'SW_ACTIVATED' });
+    }
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 // Data Connect responses are clinical records: never read or write them via
 // Cache Storage. Queries go to the server on every execution.
 registerRoute(
@@ -15,7 +32,21 @@ registerRoute(
   new NetworkOnly(),
   'POST'
 );
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+
+// Navigation requests: network-first (no-store) so users always get the latest
+// index.html when online, falling back to precache only when offline.
+registerRoute(new NavigationRoute(async ({ request }) => {
+  try {
+    const response = await fetch(request, { cache: 'no-store' });
+    if (response && response.ok) {
+      return response;
+    }
+  } catch {
+    // Offline: fall back to precached shell
+  }
+  const cached = await matchPrecache('/index.html');
+  return cached || Response.error();
+}, {
   denylist: [/^\/api\//, /^\/assets\//]
 }));
 
