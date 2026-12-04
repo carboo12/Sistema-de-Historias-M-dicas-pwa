@@ -8,6 +8,7 @@ import {
   Save,
   Settings,
   Stethoscope,
+  Trash2,
   User,
   UserPlus,
   Users
@@ -149,6 +150,44 @@ export function SettingsPage() {
   const [ownPasswordSaving, setOwnPasswordSaving] = useState(false);
   const [ownPasswordNotice, setOwnPasswordNotice] = useState(false);
   const [ownPasswordError, setOwnPasswordError] = useState<string | null>(null);
+
+  // --- Admin: Delete Doctor (Cascade) ---
+  const [deleteDoctorTarget, setDeleteDoctorTarget] = useState<DoctorAccount | null>(null);
+  const [deletingDoctor, setDeletingDoctor] = useState(false);
+  const [deleteDoctorError, setDeleteDoctorError] = useState<string | null>(null);
+
+  const isProtectedPrincipalAdmin = (doc: DoctorAccount) => {
+    const email = (doc.email || doc.username || '').trim().toLowerCase();
+    const name = (doc.fullName || '').trim().toLowerCase();
+    return doc.role !== 'medico' || email === 'karxelk@yahoo.com' || name.includes('jhaxel');
+  };
+
+  const handleConfirmDeleteDoctor = async () => {
+    if (!deleteDoctorTarget) return;
+    setDeletingDoctor(true);
+    setDeleteDoctorError(null);
+    try {
+      await api.doctors.delete({
+        id: deleteDoctorTarget.id,
+        userId: deleteDoctorTarget.userId,
+        firebaseUid: deleteDoctorTarget.firebaseUid,
+        email: deleteDoctorTarget.email || deleteDoctorTarget.username
+      });
+      setDeleteDoctorTarget(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['doctors'] }),
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
+        queryClient.invalidateQueries({ queryKey: ['consultations'] }),
+        queryClient.invalidateQueries({ queryKey: ['agenda'] }),
+        queryClient.invalidateQueries({ queryKey: ['summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['catalogs'] })
+      ]);
+    } catch (err: any) {
+      setDeleteDoctorError(err?.message || 'Error al eliminar el médico y sus registros.');
+    } finally {
+      setDeletingDoctor(false);
+    }
+  };
 
   const handleUpdateOwnPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -596,14 +635,30 @@ export function SettingsPage() {
                           </span>
                         </td>
                         <td className="px-5 py-4 text-right whitespace-nowrap">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            icon={<Edit3 className="h-3.5 w-3.5" />}
-                            onClick={() => openEditDoctor(doc)}
-                          >
-                            Editar
-                          </Button>
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={<Edit3 className="h-3.5 w-3.5" />}
+                              onClick={() => openEditDoctor(doc)}
+                            >
+                              Editar
+                            </Button>
+                            {!isProtectedPrincipalAdmin(doc) ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                                icon={<Trash2 className="h-3.5 w-3.5" />}
+                                onClick={() => {
+                                  setDeleteDoctorError(null);
+                                  setDeleteDoctorTarget(doc);
+                                }}
+                              >
+                                Eliminar
+                              </Button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -916,6 +971,60 @@ export function SettingsPage() {
             />
           </Field>
         </form>
+      </Modal>
+
+      {/* Modal: Confirmar eliminación en cascada de médico */}
+      <Modal
+        open={Boolean(deleteDoctorTarget)}
+        onClose={() => {
+          if (!deletingDoctor) setDeleteDoctorTarget(null);
+        }}
+        title="Eliminar médico y registros asociados"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              disabled={deletingDoctor}
+              onClick={() => setDeleteDoctorTarget(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-500"
+              loading={deletingDoctor}
+              icon={<Trash2 className="h-4 w-4" />}
+              onClick={handleConfirmDeleteDoctor}
+            >
+              Eliminar permanentemente
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 text-sm text-ink/80">
+          {deleteDoctorError ? (
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{deleteDoctorError}</span>
+            </div>
+          ) : null}
+
+          <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 text-red-900">
+            <p className="font-bold text-red-800">Acción irreversible — Eliminación en cascada</p>
+            <p className="mt-1.5 text-xs leading-relaxed">
+              Estás a punto de eliminar al médico{' '}
+              <span className="font-bold">{deleteDoctorTarget?.fullName}</span> (
+              <span className="font-mono">{deleteDoctorTarget?.email || deleteDoctorTarget?.username}</span>).
+            </p>
+            <p className="mt-2 text-xs leading-relaxed">
+              Se eliminarán de forma permanente y en cascada{' '}
+              <span className="font-semibold">
+                todos sus pacientes, consultas, evoluciones, recetas, estudios, referencias y citas de agenda
+              </span>
+              , así como su cuenta de acceso en Firebase Authentication.
+            </p>
+          </div>
+        </div>
       </Modal>
     </div>
   );

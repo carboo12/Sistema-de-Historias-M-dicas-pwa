@@ -187,7 +187,22 @@ export const api = {
       request<{ success: boolean; message: string }>(`/api/doctors/${userId}/password`, {
         method: 'POST',
         body: JSON.stringify(payload)
-      })
+      }),
+    delete: (doctor: {
+      id: string;
+      userId?: string;
+      firebaseUid?: string;
+      email?: string | null;
+    }) => {
+      const params = new URLSearchParams();
+      if (doctor.firebaseUid) params.set('firebaseUid', doctor.firebaseUid);
+      if (doctor.email) params.set('email', doctor.email);
+      const qs = params.toString() ? `?${params.toString()}` : '';
+      return request<{ success: boolean; message: string }>(
+        `/api/doctors/${encodeURIComponent(doctor.userId || doctor.id)}${qs}`,
+        { method: 'DELETE' }
+      );
+    }
   },
   reports: {
     get: (from: string, to: string) => request<ReportsDataset>(`/api/reports${queryString({ from, to })}`)

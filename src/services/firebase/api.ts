@@ -49,7 +49,8 @@ import {
   signOutFromFirebase,
   createDoctorAuthAccount,
   updateCurrentUserPassword,
-  adminChangeDoctorPassword
+  adminChangeDoctorPassword,
+  adminDeleteDoctor
 } from './auth';
 import { requireFirebase } from './client';
 import { removeStudyAssets, uploadStudyAssets } from './study-storage';
@@ -1040,6 +1041,14 @@ export const firebaseApi = {
       }
     ): Promise<void> {
       await adminChangeDoctorPassword(userId, payload.password, payload.firebaseUid);
+    },
+    async delete(doctor: {
+      id: string;
+      userId?: string;
+      firebaseUid?: string;
+      email?: string | null;
+    }): Promise<void> {
+      await adminDeleteDoctor(doctor.userId || doctor.id, doctor.firebaseUid, doctor.email);
     }
   },
   async catalogs(): Promise<Catalogs> {

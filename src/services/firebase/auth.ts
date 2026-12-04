@@ -252,4 +252,32 @@ export async function adminChangeDoctorPassword(
   }
 }
 
+export async function adminDeleteDoctor(
+  id: string,
+  firebaseUid?: string,
+  email?: string | null
+): Promise<void> {
+  const { auth } = requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new ApiError('No hay sesión activa', 401, 'unauthorized');
+
+  const idToken = await user.getIdToken();
+  const params = new URLSearchParams();
+  if (firebaseUid) params.set('firebaseUid', firebaseUid);
+  if (email) params.set('email', email);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+
+  const res = await fetch(`/api/doctors/${encodeURIComponent(id)}${qs}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${idToken}`
+    }
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error?.message || 'Error al eliminar el médico en el servidor', res.status);
+  }
+}
+
 

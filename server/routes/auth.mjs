@@ -527,6 +527,217 @@ export async function authRoutes(app) {
       }
     }
   );
+
+  // Admin elimina médico y todos sus registros asociados en cascada
+  app.delete(
+    '/api/doctors/:id',
+    { preHandler: [app.authenticate, requireRole('admin')] },
+    async (request, reply) => {
+      try {
+        const paramId = text(request.params?.id, 120);
+        const queryFirebaseUid = text(request.query?.firebaseUid || request.body?.firebaseUid, 200);
+        const queryEmail = text(request.query?.email || request.body?.email, 200);
+
+        if (!paramId) {
+          throw new HttpError(400, 'validation_error', 'Se requiere el identificador del médico');
+        }
+
+        // Buscar perfil y usuario en PostgreSQL
+        let profile = null;
+        let targetUser = null;
+
+        try {
+          profile = await one(
+            `select id, user_id, firebase_uid, full_name
+             from public.user_profiles
+             where id::text = $1
+                or replace(id::text, '-', '') = replace($1, '-', '')
+                or user_id::text = $1
+                or replace(user_id::text, '-', '') = replace($1, '-', '')
+                or firebase_uid = $1
+             limit 1`,
+            [paramId]
+          );
+
+          const lookupUserId = profile?.user_id || paramId;
+          targetUser = await one(
+            `select id, firebase_uid, email, full_name, role
+             from public.users
+             where id::text = $1
+                or replace(id::text, '-', '') = replace($1, '-', '')
+                or firebase_uid = $2
+                or ($3::text is not null and lower(coalesce(email, '')) = lower($3))
+             limit 1`,
+            [lookupUserId, queryFirebaseUid || profile?.firebase_uid || paramId, queryEmail]
+          );
+        } catch (dbErr) {
+          request.log.warn({ msg: dbErr.message }, 'DB lookup warning in DELETE /api/doctors/:id');
+        }
+
+        const effectiveEmail = (targetUser?.email || queryEmail || '').toLowerCase();
+        const effectiveName = (targetUser?.full_name || profile?.full_name || '').toLowerCase();
+        if (
+          targetUser?.role === 'admin' ||
+          effectiveEmail === 'karxelk@yahoo.com' ||
+          effectiveName.includes('jhaxel')
+        ) {
+          throw new HttpError(403, 'forbidden', 'No está permitido eliminar al administrador principal');
+        }
+
+        // 1. Eliminar en Firebase Authentication (sin detener el borrado en BD si no existe)
+        const adminAuth = await getFirebaseAdminAuth();
+        if (adminAuth) {
+          let fbUid = targetUser?.firebase_uid || profile?.firebase_uid || queryFirebaseUid;
+          if (!fbUid && effectiveEmail) {
+            try {
+              const fbUser = await adminAuth.getUserByEmail(effectiveEmail);
+              fbUid = fbUser?.uid;
+            } catch (err) {
+              if (err?.code !== 'auth/user-not-found') {
+                request.log.warn({ err }, 'Error buscando usuario en Firebase Auth por email');
+              }
+            }
+          }
+          if (fbUid) {
+            try {
+              await adminAuth.deleteUser(fbUid);
+            } catch (err) {
+              if (err?.code !== 'auth/user-not-found') {
+                request.log.warn({ err }, 'Error eliminando usuario en Firebase Auth');
+              }
+            }
+          }
+        }
+
+        // 2. Eliminación en cascada en PostgreSQL
+        if (targetUser?.id || profile?.id) {
+          await transaction(async (client) => {
+            const userId = targetUser?.id || profile?.user_id || null;
+
+            let professionalIds = [];
+            if (userId) {
+              const profRes = await client.query(
+                'select id from public.professionals where user_id = $1',
+                [userId]
+              );
+              professionalIds = profRes.rows.map((r) => r.id);
+            }
+
+            let patientIds = [];
+            if (userId) {
+              const patRes = await client.query(
+                `select id from public.patients
+                 where doctor_id = $1 or created_by = $1`,
+                [userId]
+              );
+              patientIds = patRes.rows.map((r) => r.id);
+            }
+
+            // Eliminar hijos de consultas y pacientes en orden seguro
+            if (patientIds.length > 0 || professionalIds.length > 0) {
+              await client.query(
+                `delete from public.prescription_items
+                 where prescription_id in (
+                   select id from public.prescriptions
+                   where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])
+                 )`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.prescriptions
+                 where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.vital_signs
+                 where patient_id = any($1::uuid[])
+                    or consultation_id in (
+                      select id from public.consultations
+                      where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])
+                    )`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.consultation_diagnoses
+                 where patient_id = any($1::uuid[])
+                    or consultation_id in (
+                      select id from public.consultations
+                      where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])
+                    )`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.lab_orders
+                 where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.imaging_orders
+                 where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.patient_studies
+                 where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.referrals
+                 where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])`,
+                [patientIds, professionalIds]
+              );
+              if (patientIds.length > 0) {
+                await client.query(
+                  `delete from public.certificates where patient_id = any($1::uuid[])`,
+                  [patientIds]
+                );
+              }
+              await client.query(
+                `delete from public.consultations
+                 where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])`,
+                [patientIds, professionalIds]
+              );
+              await client.query(
+                `delete from public.appointments
+                 where patient_id = any($1::uuid[]) or professional_id = any($2::uuid[])`,
+                [patientIds, professionalIds]
+              );
+            }
+
+            if (patientIds.length > 0) {
+              await client.query(
+                `delete from public.patients where id = any($1::uuid[])`,
+                [patientIds]
+              );
+            }
+
+            if (profile?.id) {
+              await client.query('delete from public.user_profiles where id = $1', [profile.id]);
+            }
+            if (userId) {
+              await client.query('delete from public.user_profiles where user_id = $1', [userId]);
+              await client.query('delete from public.professionals where user_id = $1', [userId]);
+              await client.query('delete from public.users where id = $1', [userId]);
+            }
+          });
+        }
+
+        return {
+          success: true,
+          message: `Médico ${targetUser?.full_name || profile?.full_name || ''} y sus registros asociados eliminados en cascada`
+        };
+      } catch (err) {
+        request.log.error({ err }, 'Error en DELETE /api/doctors/:id');
+        const statusCode = err.statusCode || (err.status >= 400 && err.status < 600 ? err.status : 500);
+        return reply.code(statusCode).send({
+          error: {
+            code: err.code || 'doctor_delete_error',
+            message: err.message || 'Error al eliminar el médico'
+          }
+        });
+      }
+    }
+  );
 }
 
 export function requireRole(...roles) {
