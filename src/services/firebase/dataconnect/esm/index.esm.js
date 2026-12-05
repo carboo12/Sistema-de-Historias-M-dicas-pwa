@@ -233,6 +233,18 @@ export function updateDoctorProfile(dcOrVars, vars) {
   return executeMutation(updateDoctorProfileRef(dcInstance, inputVars));
 }
 
+export const deleteDoctorCascadeRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteDoctorCascade', inputVars);
+}
+deleteDoctorCascadeRef.operationName = 'DeleteDoctorCascade';
+
+export function deleteDoctorCascade(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteDoctorCascadeRef(dcInstance, inputVars));
+}
+
 export const getSessionRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();

@@ -23,6 +23,7 @@ import {
   updatePatientWithClinicContext,
   saveConsultationWithClinicContext,
   createDoctor,
+  deleteDoctorCascade,
   listDoctors,
   updateDoctorProfile,
 } from '@historias/dataconnect';
@@ -1048,7 +1049,12 @@ export const firebaseApi = {
       firebaseUid?: string;
       email?: string | null;
     }): Promise<void> {
-      await adminDeleteDoctor(doctor.userId || doctor.id, doctor.firebaseUid, doctor.email);
+      const targetUserId = doctor.userId || doctor.id;
+      await deleteDoctorCascade(dc(), {
+        profileId: doctor.id,
+        userId: targetUserId
+      });
+      await adminDeleteDoctor(targetUserId, doctor.firebaseUid, doctor.email);
     }
   },
   async catalogs(): Promise<Catalogs> {

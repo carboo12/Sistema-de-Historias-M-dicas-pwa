@@ -231,6 +231,26 @@ export interface DeleteConsultationWithClinicContextVariables {
   clinicId: UUIDString;
 }
 
+export interface DeleteDoctorCascadeData {
+  user_update?: User_Key | null;
+  prescriptionItem_deleteMany: number;
+  prescription_deleteMany: number;
+  consultationDiagnosis_deleteMany: number;
+  patientStudy_deleteMany: number;
+  consultation_deleteMany: number;
+  appointment_deleteMany: number;
+  patientHistory_deleteMany: number;
+  patient_deleteMany: number;
+  userProfile_deleteMany: number;
+  professional_deleteMany: number;
+  user_deleteMany: number;
+}
+
+export interface DeleteDoctorCascadeVariables {
+  profileId: UUIDString;
+  userId: UUIDString;
+}
+
 export interface DeletePatientWithClinicContextData {
   user_update?: User_Key | null;
   patient_update?: Patient_Key | null;
@@ -1219,6 +1239,18 @@ export const updateDoctorProfileRef: UpdateDoctorProfileRef;
 
 export function updateDoctorProfile(vars: UpdateDoctorProfileVariables): MutationPromise<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
 export function updateDoctorProfile(dc: DataConnect, vars: UpdateDoctorProfileVariables): MutationPromise<UpdateDoctorProfileData, UpdateDoctorProfileVariables>;
+
+interface DeleteDoctorCascadeRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteDoctorCascadeVariables): MutationRef<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteDoctorCascadeVariables): MutationRef<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
+  operationName: string;
+}
+export const deleteDoctorCascadeRef: DeleteDoctorCascadeRef;
+
+export function deleteDoctorCascade(vars: DeleteDoctorCascadeVariables): MutationPromise<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
+export function deleteDoctorCascade(dc: DataConnect, vars: DeleteDoctorCascadeVariables): MutationPromise<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
 
 interface GetSessionRef {
   /* Allow users to create refs without passing in DataConnect */

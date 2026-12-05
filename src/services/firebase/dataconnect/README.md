@@ -42,6 +42,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*CreatePatientStudy*](#createpatientstudy)
   - [*CreateDoctor*](#createdoctor)
   - [*UpdateDoctorProfile*](#updatedoctorprofile)
+  - [*DeleteDoctorCascade*](#deletedoctorcascade)
 
 # Accessing the connector
 A connector is a collection of Queries and Mutations. One SDK is generated for each connector - this SDK is generated for the connector `historias`. You can find more information about connectors in the [Data Connect documentation](https://firebase.google.com/docs/data-connect#how-does).
@@ -4832,6 +4833,173 @@ console.log(data.userProfile_update);
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.userProfile_update);
+});
+```
+
+## DeleteDoctorCascade
+You can execute the `DeleteDoctorCascade` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect/index.d.ts](./index.d.ts):
+```typescript
+deleteDoctorCascade(vars: DeleteDoctorCascadeVariables): MutationPromise<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
+
+interface DeleteDoctorCascadeRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteDoctorCascadeVariables): MutationRef<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
+}
+export const deleteDoctorCascadeRef: DeleteDoctorCascadeRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+deleteDoctorCascade(dc: DataConnect, vars: DeleteDoctorCascadeVariables): MutationPromise<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
+
+interface DeleteDoctorCascadeRef {
+  ...
+  (dc: DataConnect, vars: DeleteDoctorCascadeVariables): MutationRef<DeleteDoctorCascadeData, DeleteDoctorCascadeVariables>;
+}
+export const deleteDoctorCascadeRef: DeleteDoctorCascadeRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the deleteDoctorCascadeRef:
+```typescript
+const name = deleteDoctorCascadeRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `DeleteDoctorCascade` mutation requires an argument of type `DeleteDoctorCascadeVariables`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface DeleteDoctorCascadeVariables {
+  profileId: UUIDString;
+  userId: UUIDString;
+}
+```
+### Return Type
+Recall that executing the `DeleteDoctorCascade` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `DeleteDoctorCascadeData`, which is defined in [dataconnect/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface DeleteDoctorCascadeData {
+  user_update?: User_Key | null;
+  prescriptionItem_deleteMany: number;
+  prescription_deleteMany: number;
+  consultationDiagnosis_deleteMany: number;
+  patientStudy_deleteMany: number;
+  consultation_deleteMany: number;
+  appointment_deleteMany: number;
+  patientHistory_deleteMany: number;
+  patient_deleteMany: number;
+  userProfile_deleteMany: number;
+  professional_deleteMany: number;
+  user_deleteMany: number;
+}
+```
+### Using `DeleteDoctorCascade`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, deleteDoctorCascade, DeleteDoctorCascadeVariables } from '@historias/dataconnect';
+
+// The `DeleteDoctorCascade` mutation requires an argument of type `DeleteDoctorCascadeVariables`:
+const deleteDoctorCascadeVars: DeleteDoctorCascadeVariables = {
+  profileId: ..., 
+  userId: ..., 
+};
+
+// Call the `deleteDoctorCascade()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await deleteDoctorCascade(deleteDoctorCascadeVars);
+// Variables can be defined inline as well.
+const { data } = await deleteDoctorCascade({ profileId: ..., userId: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await deleteDoctorCascade(dataConnect, deleteDoctorCascadeVars);
+
+console.log(data.user_update);
+console.log(data.prescriptionItem_deleteMany);
+console.log(data.prescription_deleteMany);
+console.log(data.consultationDiagnosis_deleteMany);
+console.log(data.patientStudy_deleteMany);
+console.log(data.consultation_deleteMany);
+console.log(data.appointment_deleteMany);
+console.log(data.patientHistory_deleteMany);
+console.log(data.patient_deleteMany);
+console.log(data.userProfile_deleteMany);
+console.log(data.professional_deleteMany);
+console.log(data.user_deleteMany);
+
+// Or, you can use the `Promise` API.
+deleteDoctorCascade(deleteDoctorCascadeVars).then((response) => {
+  const data = response.data;
+  console.log(data.user_update);
+  console.log(data.prescriptionItem_deleteMany);
+  console.log(data.prescription_deleteMany);
+  console.log(data.consultationDiagnosis_deleteMany);
+  console.log(data.patientStudy_deleteMany);
+  console.log(data.consultation_deleteMany);
+  console.log(data.appointment_deleteMany);
+  console.log(data.patientHistory_deleteMany);
+  console.log(data.patient_deleteMany);
+  console.log(data.userProfile_deleteMany);
+  console.log(data.professional_deleteMany);
+  console.log(data.user_deleteMany);
+});
+```
+
+### Using `DeleteDoctorCascade`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, deleteDoctorCascadeRef, DeleteDoctorCascadeVariables } from '@historias/dataconnect';
+
+// The `DeleteDoctorCascade` mutation requires an argument of type `DeleteDoctorCascadeVariables`:
+const deleteDoctorCascadeVars: DeleteDoctorCascadeVariables = {
+  profileId: ..., 
+  userId: ..., 
+};
+
+// Call the `deleteDoctorCascadeRef()` function to get a reference to the mutation.
+const ref = deleteDoctorCascadeRef(deleteDoctorCascadeVars);
+// Variables can be defined inline as well.
+const ref = deleteDoctorCascadeRef({ profileId: ..., userId: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = deleteDoctorCascadeRef(dataConnect, deleteDoctorCascadeVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.user_update);
+console.log(data.prescriptionItem_deleteMany);
+console.log(data.prescription_deleteMany);
+console.log(data.consultationDiagnosis_deleteMany);
+console.log(data.patientStudy_deleteMany);
+console.log(data.consultation_deleteMany);
+console.log(data.appointment_deleteMany);
+console.log(data.patientHistory_deleteMany);
+console.log(data.patient_deleteMany);
+console.log(data.userProfile_deleteMany);
+console.log(data.professional_deleteMany);
+console.log(data.user_deleteMany);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.user_update);
+  console.log(data.prescriptionItem_deleteMany);
+  console.log(data.prescription_deleteMany);
+  console.log(data.consultationDiagnosis_deleteMany);
+  console.log(data.patientStudy_deleteMany);
+  console.log(data.consultation_deleteMany);
+  console.log(data.appointment_deleteMany);
+  console.log(data.patientHistory_deleteMany);
+  console.log(data.patient_deleteMany);
+  console.log(data.userProfile_deleteMany);
+  console.log(data.professional_deleteMany);
+  console.log(data.user_deleteMany);
 });
 ```
 

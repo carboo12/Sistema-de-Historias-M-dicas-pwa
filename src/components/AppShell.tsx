@@ -54,16 +54,22 @@ export function AppShell() {
   useEffect(() => {
     if (notificationPermission !== 'granted') return;
     let active = true;
+    let timer = 0;
     const checkAppointments = async () => {
       try {
         const today = new Intl.DateTimeFormat('en-CA', { timeZone: user?.timezone ?? 'America/Managua', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
         const agenda = await api.agenda.get(today);
         if (active) await notifyUpcomingAppointments(agenda.appointments);
-      } catch { /* Reminders should never interrupt normal navigation. */ }
+      } catch (err: any) {
+        if (err?.status >= 500 && timer) {
+          window.clearInterval(timer);
+          timer = 0;
+        }
+      }
     };
     void checkAppointments();
-    const timer = window.setInterval(() => void checkAppointments(), 60_000);
-    return () => { active = false; window.clearInterval(timer); };
+    timer = window.setInterval(() => void checkAppointments(), 60_000);
+    return () => { active = false; if (timer) window.clearInterval(timer); };
   }, [notificationPermission, user?.timezone]);
 
   async function enableAppointmentNotifications() {

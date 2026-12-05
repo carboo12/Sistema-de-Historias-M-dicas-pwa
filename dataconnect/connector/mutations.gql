@@ -936,3 +936,89 @@ mutation UpdateDoctorProfile(
     }
   )
 }
+
+mutation DeleteDoctorCascade(
+  $profileId: UUID!
+  $userId: UUID!
+) @auth(level: USER, insecureReason: "Eliminación en cascada de médico por administrador.") @transaction {
+  user_update(
+    first: {
+      where: {
+        firebaseUid: { eq_expr: "auth.uid" }
+        role: { eq: "admin" }
+        isActive: { eq: true }
+      }
+    }
+    data: { lastLoginAt_expr: "request.time" }
+  ) @check(message: "Solo un administrador puede eliminar médicos")
+  prescriptionItem_deleteMany(
+    where: {
+      prescription: {
+        _or: [
+          { patient: { createdById: { eq: $userId } } }
+          { professional: { userId: { eq: $userId } } }
+        ]
+      }
+    }
+  )
+  prescription_deleteMany(
+    where: {
+      _or: [
+        { patient: { createdById: { eq: $userId } } }
+        { professional: { userId: { eq: $userId } } }
+      ]
+    }
+  )
+  consultationDiagnosis_deleteMany(
+    where: {
+      _or: [
+        { patient: { createdById: { eq: $userId } } }
+        { professional: { userId: { eq: $userId } } }
+      ]
+    }
+  )
+  patientStudy_deleteMany(
+    where: {
+      _or: [
+        { patient: { createdById: { eq: $userId } } }
+        { professional: { userId: { eq: $userId } } }
+      ]
+    }
+  )
+  consultation_deleteMany(
+    where: {
+      _or: [
+        { patient: { createdById: { eq: $userId } } }
+        { professional: { userId: { eq: $userId } } }
+      ]
+    }
+  )
+  appointment_deleteMany(
+    where: {
+      _or: [
+        { patient: { createdById: { eq: $userId } } }
+        { professional: { userId: { eq: $userId } } }
+      ]
+    }
+  )
+  patientHistory_deleteMany(
+    where: { patient: { createdById: { eq: $userId } } }
+  )
+  patient_deleteMany(
+    where: { createdById: { eq: $userId } }
+  )
+  userProfile_deleteMany(
+    where: {
+      _or: [
+        { id: { eq: $profileId } }
+        { userId: { eq: $userId } }
+      ]
+    }
+  )
+  professional_deleteMany(
+    where: { userId: { eq: $userId } }
+  )
+  user_deleteMany(
+    where: { id: { eq: $userId } }
+  )
+}
