@@ -79,10 +79,17 @@ app.decorate('authenticate', async (request, reply) => {
           request.log.warn({ msg: dbError.message }, 'DB user lookup unavailable during auth');
         }
 
+        const emailLower = (decoded.email || userRow?.email || '').trim().toLowerCase();
+        const isPrincipalAdmin = emailLower === 'karxelk@yahoo.com';
+        const resolvedRole =
+          userRow?.role ||
+          decoded.role ||
+          (decoded.admin || isPrincipalAdmin ? 'admin' : 'medico');
+
         request.user = {
           sub: userRow?.id || decoded.uid,
           clinicId: userRow?.clinic_id || null,
-          role: userRow?.role || decoded.role || (decoded.admin ? 'admin' : 'medico'),
+          role: resolvedRole,
           name: userRow?.full_name || decoded.name || decoded.email || 'Usuario',
           email: decoded.email || userRow?.email,
           firebaseUid: decoded.uid

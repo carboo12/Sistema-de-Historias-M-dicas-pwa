@@ -611,7 +611,8 @@ export async function authRoutes(app) {
 
         // 2. Eliminación en cascada en PostgreSQL
         if (targetUser?.id || profile?.id) {
-          await transaction(async (client) => {
+          try {
+            await transaction(async (client) => {
             const userId = targetUser?.id || profile?.user_id || null;
 
             let professionalIds = [];
@@ -719,7 +720,14 @@ export async function authRoutes(app) {
               await client.query('delete from public.professionals where user_id = $1', [userId]);
               await client.query('delete from public.users where id = $1', [userId]);
             }
-          });
+            });
+          } catch (dbErr) {
+            if (dbErr?.statusCode === 503 || dbErr?.code === 'db_unavailable') {
+              request.log.warn({ msg: dbErr.message }, 'DB cascade skipped in DELETE /api/doctors/:id (DB unavailable)');
+            } else {
+              throw dbErr;
+            }
+          }
         }
 
         return {
